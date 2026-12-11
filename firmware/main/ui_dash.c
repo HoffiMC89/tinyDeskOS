@@ -57,7 +57,8 @@ static int s_view;              // 0 = work, 1 = personal; always work after a r
 int dash_view(void) { return s_view; }
 void dash_view_set(int v) { s_view = v ? 1 : 0; }
 static lv_obj_t *s_clock_sec;
-static lv_obj_t *s_clock_lbl, *s_clock_day, *s_clock_greet, *s_meeting_until, *s_clock_other;
+static lv_obj_t *s_clock_lbl, *s_clock_day, *s_clock_greet, *s_meeting_until, *s_clock_other, *s_clock_hilo;
+static char s_hilo_long[64], s_hilo_split[64];
 
 // ---------------------------------------------------------------- layout persistence
 
@@ -175,6 +176,21 @@ static void other_place_text(char *out, size_t len)
     snprintf(out, len, "%.23s \xC2\xB7 %s \xC2\xB7 %d\xC2\xB0", o->place, hm, o->temp);      // the icon says the rest
 }
 
+// The high/low line beside the clock: on one line when that fits, otherwise the sky on the first line
+// and the temperatures on the second, so that it never breaks in the middle of a pair.
+static void clock_fit_hilo(void)
+{
+    if (!s_clock_hilo) return;
+    lv_obj_t *col = lv_obj_get_parent(s_clock_hilo);
+    lv_label_set_long_mode(s_clock_hilo, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(s_clock_hilo, LV_SIZE_CONTENT);
+    lv_label_set_text(s_clock_hilo, s_hilo_long);
+    lv_obj_update_layout(lv_obj_get_parent(col));
+    if (lv_obj_get_width(s_clock_hilo) > lv_obj_get_content_width(col)) lv_label_set_text(s_clock_hilo, s_hilo_split);
+    lv_label_set_long_mode(s_clock_hilo, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(s_clock_hilo, lv_pct(100));
+}
+
 static void w_clock(lv_obj_t *c)
 {
     const weather_t *w = &data_get()->wx[0];
@@ -210,8 +226,11 @@ static void w_clock(lv_obj_t *c)
     snprintf(t, sizeof(t), "%d°", w->temp);
     ui_text(now, &font_num_56, T_INK, t);
     ui_temp_units(now, w, w->temp, false);
-        snprintf(t, sizeof(t), "%s · H %d° / %d° · L %d° / %d°", wx_name(w->cond), w->hi, wx_other_temp(w, w->hi), w->lo, wx_other_temp(w, w->lo));
-    ui_wrap(col, &font_text_16, T_MUTED, t);
+    // The sky and the day's high and low in both units. How much room there is beside the clock depends
+    // on the font and on the time shown, so clock_fit_hilo() puts it on one line or splits it cleanly.
+    snprintf(s_hilo_long, sizeof(s_hilo_long), "%s · H %d° / %d° · L %d° / %d°", wx_name(w->cond), w->hi, wx_other_temp(w, w->hi), w->lo, wx_other_temp(w, w->lo));
+    snprintf(s_hilo_split, sizeof(s_hilo_split), "%s\nH %d° / %d° · L %d° / %d°", wx_name(w->cond), w->hi, wx_other_temp(w, w->hi), w->lo, wx_other_temp(w, w->lo));
+    ui_track(&s_clock_hilo, ui_text(col, &font_text_16, T_MUTED, s_hilo_long));
     lv_obj_t *next = ui_box(col, LV_FLEX_FLOW_ROW, 8);
     lv_obj_set_flex_align(next, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_color_t nc = w->next_alert ? T_BLUE_FG : T_MUTED;
@@ -1379,7 +1398,7 @@ static void edit_picker(lv_obj_t *scr)
 lv_obj_t *dash_build(bool edit)
 {
     layout_load();
-    s_clock_lbl = s_clock_day = s_clock_greet = s_meeting_until = s_clock_other = NULL;
+    s_clock_lbl = s_clock_day = s_clock_greet = s_meeting_until = s_clock_other = s_clock_hilo = NULL;
     lv_obj_t *body;
     lv_obj_t *scr = ui_screen_new(NULL, NULL, &body);
 
@@ -1440,7 +1459,9 @@ void dash_tick(void)
     localtime_r(&now, &lt);
     char buf[40];
     strftime(buf, sizeof(buf), "%H:%M", &lt);
+    bool new_time = strcmp(lv_label_get_text(s_clock_lbl), buf) != 0;
     lv_label_set_text(s_clock_lbl, buf);
+    if (new_time) clock_fit_hilo();                 // a wider or narrower time changes the room beside it
     if (s_clock_sec) { snprintf(buf, sizeof(buf), "%02d s", lt.tm_sec); lv_label_set_text(s_clock_sec, buf); }
     strftime(buf, sizeof(buf), "%A · %b %e", &lt);
     for (char *p = buf; *p; p++) if (*p >= 'a' && *p <= 'z') *p -= 32;

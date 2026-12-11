@@ -5,8 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#define WHATS_NEW_FOR "0.9.9"
-#define WHATS_NEW     "\xC2\xB7 New under Settings: About, with the licence and where the source code lives"
+#define WHATS_NEW_FOR "0.9.10"
+#define WHATS_NEW     "\xC2\xB7 The high and low beside the clock no longer break in the middle of a pair"
 
 // The note's text for the running `version`. Notes written for another version are left out.
 static inline void whats_new_text(char *out, size_t len, const char *version)

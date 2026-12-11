@@ -623,10 +623,12 @@ int main(int argc, char **argv)
       *w = keep; }
     ui_show(UI_SCR_STOCKS, false);     SHOT("07-markets", 600);
     ui_show(UI_SCR_PIPELINE, false);   SHOT("08-sales-pipeline", 700);
-    s_hs_pipe = 1;
-    ui_show(UI_SCR_PIPELINE, false);   SHOT("08b-sales-pipeline-second", 700);
-    ui_show(UI_SCR_DASH, false);       SHOT("08c-dashboard-second-pipeline-on-tile", 700);
-    s_hs_pipe = 0;
+    if (PIPES > 1) {
+        s_hs_pipe = 1;
+        ui_show(UI_SCR_PIPELINE, false);   SHOT("08b-sales-pipeline-second", 700);
+        ui_show(UI_SCR_DASH, false);       SHOT("08c-dashboard-second-pipeline-on-tile", 700);
+        s_hs_pipe = 0;
+    }
     ui_show(UI_SCR_CALENDAR, false);   SHOT("09-calendar", 600);
     { extern void preview_calendar(int mode, int day, int week);
       preview_calendar(0, 1, 0); ui_show(UI_SCR_CALENDAR, false); SHOT("09a-calendar-day", 500);
@@ -716,8 +718,8 @@ int main(int argc, char **argv)
     SHOT("22-meeting-countdown", 500);
     clear_top(d);
     { extern void preview_settings_tab(int tab);
-      static const char *nm[] = { "11a-settings-display", "11j-settings-appearance", "11b-settings-lock-sleep", "11c-settings-notifications", "11d-settings-calendar", "11e-settings-data", "11f-settings-resources", "11g-settings-device", "11h-settings-privacy", "11i-settings-connections" };
-      for (int i = 0; i < 10; i++) { preview_settings_tab(i); ui_show(UI_SCR_SETTINGS, false); SHOT(nm[i], 400); }
+      static const char *nm[] = { "11a-settings-display", "11j-settings-appearance", "11b-settings-lock-sleep", "11c-settings-notifications", "11d-settings-calendar", "11e-settings-data", "11f-settings-resources", "11g-settings-device", "11h-settings-privacy", "11i-settings-connections", "11k-settings-about" };
+      for (int i = 0; i < 11; i++) { preview_settings_tab(i); ui_show(UI_SCR_SETTINGS, false); SHOT(nm[i], 400); }
       preview_settings_tab(0); }
     // Portfolio: the Markets card swapped for the Portfolio widget (ids as in ui_dash.c's widget_t).
     s_layout = "0:0,0,4,2;1:4,0,4,2;2:0,2,3,4;13:3,2,3,2;10:3,4,3,2;11:6,2,2,1;12:6,3,2,1;5:6,4,2,1;6:6,5,2,1";

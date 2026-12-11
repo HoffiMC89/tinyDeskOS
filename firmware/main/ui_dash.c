@@ -455,9 +455,11 @@ static void w_pipeline(lv_obj_t *c)
     fmt_money(money, sizeof(money), p->won_value);
     snprintf(note, sizeof(note), "%d deal%s", p->won_count, p->won_count == 1 ? "" : "s");
     stat_col(stats, "Won · 30 days", money, T_INK, note);
-    fmt_money(money, sizeof(money), other->total);
-    snprintf(note, sizeof(note), "%s open", other->name);
-    stat_col(stats, note, money, T_INK, NULL);
+    if (PIPES > 1) {                                // the other pipeline's total, when there is one
+        fmt_money(money, sizeof(money), other->total);
+        snprintf(note, sizeof(note), "%s open", other->name);
+        stat_col(stats, note, money, T_INK, NULL);
+    }
 
     spacer(c);
     ui_eyebrow(c, T_FAINT, "Latest deals");
@@ -1355,6 +1357,7 @@ static void edit_picker(lv_obj_t *scr)
     for (int id = 0; id < W_PFBIG; id++) {            // the personal view's own tiles are not offered
         if (has_widget(id)) continue;
         if (!OWN_SOURCELESS_TILES && tile_source(id) == SRC_NOTHING) continue;
+        if (id == W_WX2 && WX_PLACES < 2) continue;                  // no second place to show
         lv_obj_t *c = ui_card(row);
         lv_obj_set_size(c, 260, 120);
         lv_obj_set_style_pad_all(c, 18, 0);

@@ -11,7 +11,12 @@
 !/CLAUDE.md
 !/LICENSE
 !/THIRD-PARTY-NOTICES.md
+!/SETUP.md
 !/docs/
+!/stand/
+!/.claude/
+/.claude/*
+!/.claude/commands/
 !/deskos
 !/appearance.example.txt
 !/portfolio.example.txt

@@ -1,5 +1,6 @@
 #!/bin/zsh
-# tinyDeskOS command. Usage: ./deskos install | settings | build | deploy | monitor | restore
+# tinyDeskOS command. `./deskos` alone lists everything it can do; SETUP.md walks through a first install.
 HERE="${0:A:h}"
 . "$HERE/tools/env.sh" >/dev/null 2>&1
-exec python "$HERE/tools/deskos.py" "$@"
+PY=python; command -v python >/dev/null 2>&1 || PY=python3    # before ESP-IDF is installed there is only the system's Python
+exec $PY "$HERE/tools/deskos.py" "$@"

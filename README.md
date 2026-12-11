@@ -36,10 +36,8 @@ real screens on a Mac without the board.
 tinyDeskOS runs every day on its author's display. It is not yet a finished product for others:
 
 - The tools are written for macOS.
-- There is no guided setup yet. Installing means following the steps below and being comfortable
-  with a terminal.
-- The tool expects ESP-IDF 6.1 either in a `toolchain/` folder next to the code or at `IDF_PATH`.
-- Two weather places and two sales pipelines are fixed numbers for now.
+- Setup is guided ([SETUP.md](SETUP.md), or `/setup` in Claude Code), but it has so far only been
+  run on the author's own board, not from scratch on a second one.
 - The dashboard has tiles for audience numbers and for the status of your own services that have
   nothing to connect to yet. They are left out of the standard layout.
 
@@ -52,10 +50,18 @@ tinyDeskOS runs every day on its author's display. It is not yet a finished prod
 
 ## Installing
 
-Run these from the folder that holds this file.
+[SETUP.md](SETUP.md) takes a new board from its factory state to a working display, step by step:
+build tools, a backup of the factory firmware, your own signing key, the install, and your
+services. If you use Claude Code, open this folder in it and type `/setup`; it walks through the
+same steps with you. `./deskos doctor` shows at any time what is done and what comes next.
+
+All 59 screens are shown in [docs/tinyDeskOS-screens.pdf](docs/tinyDeskOS-screens.pdf).
+
+The commands you will use afterwards, run from the folder that holds this file:
 
 | Command | What it does |
 |---|---|
+| `./deskos doctor` | Checks that everything a first install needs is there, and names the next step |
 | `./deskos install` | First time, over USB: checks that a backup of the factory firmware exists, wipes the board, installs tinyDeskOS and asks for Wi-Fi and timezone |
 | `./deskos deploy` | Builds a signed update and offers it on your Mac; the display fetches it over Wi-Fi within 30 seconds |
 | `./deskos settings` | Changes Wi-Fi or timezone over USB |
@@ -76,10 +82,11 @@ next to the code, which is never committed:
 
 | File | What it holds |
 |---|---|
-| `owner/config.txt` | Your two weather places, focus areas, market symbols, HubSpot pipelines and your own theme. Start from `config.example.txt`. |
+| `owner/config.txt` | Your weather places (one or two), focus areas, market symbols, HubSpot pipelines and your own theme. Start from `config.example.txt`. |
 | `owner/appearance.txt` | Theme, the name or logo at the top, and what the two views are called. Start from `appearance.example.txt`. Most of it can also be set on the display under Settings, Appearance. |
 | `owner/portfolio.txt` | Your holdings. Start from `portfolio.example.txt`. |
 | `owner/brand/` | Your own fonts and logo, if you want them built in (`tools/make_assets.sh owner`). |
+| `owner/keys/` | Your signing key, created by `./deskos key`. Back it up; never share it. |
 
 Without that folder the build uses the examples, and that is what the pictures above show.
 
@@ -112,6 +119,7 @@ were made.
   sensor is on, and both uses can be switched off.
 - The display never listens for connections. It asks your Mac for an update only while
   `./deskos deploy` is running.
+- Settings, About on the display names the licence and where this source lives.
 - Updates must be signed with your own key. A new version has to run for a minute with Wi-Fi before
   it is kept; otherwise the board goes back to the previous one.
 - Settings, Privacy on the display lists every host it has contacted.
@@ -139,7 +147,8 @@ pictures that can be compared file by file.
 - `firmware/assets/`: the open fonts, icons, logo and map data the public build is made from.
 - `tools/`: the `deskos` tool, the asset generators, the preview and the commit check.
 - `coprocessor/`: the firmware project for the ESP32-C6 that provides Wi-Fi.
-- `docs/`: the pictures in this file.
+- `stand/`: print files for a desk stand.
+- `docs/`: the pictures in this file and the screen overview.
 
 ## Working on the code
 

@@ -1,4 +1,5 @@
 // tinyDeskOS: a standalone desk dashboard for the Guition JC8012P4A1C.
+#include "project.h"
 #include "board.h"
 #include "cp_update.h"
 #include "esp_log.h"
@@ -100,4 +101,5 @@ void app_main(void)
     mem("net + data tasks");
     task_report_start();
     ESP_LOGI(TAG, "tinyDeskOS running");
+    ESP_LOGI(TAG, PROJECT_NAME ": free software, " PROJECT_LICENCE ". Source: " PROJECT_URL);
 }

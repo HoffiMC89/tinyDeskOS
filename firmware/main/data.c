@@ -95,8 +95,10 @@ void data_demo_init(void)
     deal("Palmetto Roofing", 0, 12000, 6100, false);
     deal("Atlas Fabrication", 4, 36000, 7200, false);
     deal("Gulf Stream HVAC", 3, 33000, 8000, false);
+#if PIPES > 1
     s_data.pipes[1] = s_data.pipes[0];
     strlcpy(s_data.pipes[1].name, hs_pipe_name(1), sizeof(s_data.pipes[1].name));
+#endif
 
     s_data.claude = (service_t){ "Claude", SVC_OK, "All systems operational" };
     char work[20];                                     // sample: a bot named after the work view

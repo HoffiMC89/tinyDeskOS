@@ -42,7 +42,8 @@ typedef struct {
 
 // One HubSpot sales pipeline, its stages folded into a few columns. The last column is work
 // already won and under way; `total` and `n_open` count the columns before it.
-#define PIPES 2
+#include "owner_config.h"
+#define PIPES OWN_PIPES_N         // one or two sales pipelines, from the config file
 #define PIPE_DEALS 60
 typedef struct {
     char name[16];

@@ -1,5 +1,6 @@
 // Detail screens opened from widgets, plus settings and the notification centre.
 #include "owner_config.h"
+#include "project.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -520,7 +521,7 @@ lv_obj_t *pipeline_build(void)
     lv_obj_remove_style_all(gap);
     lv_obj_set_height(gap, 1);
     lv_obj_set_flex_grow(gap, 1);
-    for (int i = 0; i < PIPES; i++) {
+    for (int i = 0; i < PIPES && PIPES > 1; i++) {      // nothing to switch between with one pipeline
         lv_obj_t *pill = ui_pill_button(hero, d->pipes[i].name, i == data_pipe_index());
         lv_obj_set_style_margin_bottom(pill, 8, 0);
         ui_tappable(pill, pipe_pick, (void *)(intptr_t)i);
@@ -1192,7 +1193,7 @@ static void toggle(lv_obj_t *row, const char *key, int def)
 }
 
 // Settings is split into tabs down the left; add a tab here when a new feature needs its own page.
-typedef enum { SET_DISPLAY, SET_LOOK, SET_LOCK, SET_NOTIFY, SET_CALENDAR, SET_DATA, SET_RESOURCES, SET_DEVICE, SET_PRIVACY, SET_WIFI, SET_TABS } set_tab_t;
+typedef enum { SET_DISPLAY, SET_LOOK, SET_LOCK, SET_NOTIFY, SET_CALENDAR, SET_DATA, SET_RESOURCES, SET_DEVICE, SET_PRIVACY, SET_WIFI, SET_ABOUT, SET_TABS } set_tab_t;
 static const struct { const char *name, *icon; chip_tone_t tone; } SET_TAB[SET_TABS] = {
     [SET_DISPLAY]  = { "Display",       IC_MONITOR,      CHIP_VIOLET },
     [SET_LOOK]     = { "Appearance",    IC_SUN,          CHIP_WARM },
@@ -1204,6 +1205,7 @@ static const struct { const char *name, *icon; chip_tone_t tone; } SET_TAB[SET_T
     [SET_DEVICE]   = { "Device",        IC_CPU,          CHIP_BLUE },
     [SET_PRIVACY]  = { "Privacy",       IC_SHIELD_CHECK, CHIP_GOOD },
     [SET_WIFI]     = { "Connections",   IC_WIFI,         CHIP_BLUE },
+    [SET_ABOUT]    = { "About",         IC_CIRCLE_CHECK, CHIP_VIOLET },
 };
 static int s_set_tab;
 
@@ -1344,6 +1346,46 @@ static void set_look(lv_obj_t *c)
     name_row(c, "Name", "Shown at the top left when \"Name\" is chosen", "brand", "tinyDeskOS");
     name_row(c, "Work view", "The left side of the switch at the top", "name_work", "Work");
     name_row(c, "Personal view", "The right side of the switch; its first letter is the initial", "name_me", "Personal");
+}
+
+// About: what this software is, its terms and where its source lives. These stay with every copy.
+static void set_about(lv_obj_t *c)
+{
+    char line[160];
+    lv_obj_set_style_pad_row(c, 14, 0);
+    lv_obj_t *head = row_box(c, 16);
+    lv_obj_t *mark = lv_image_create(head);
+    lv_image_set_src(mark, ui_logo());
+    lv_obj_set_style_image_recolor(mark, T_INK, 0);
+    lv_obj_set_style_image_recolor_opa(mark, LV_OPA_COVER, 0);
+    lv_obj_t *t = ui_box(head, LV_FLEX_FLOW_COLUMN, 0);
+    lv_obj_set_flex_grow(t, 1);
+    snprintf(line, sizeof(line), PROJECT_NAME " %s", esp_app_get_description()->version);
+    ui_text(t, &font_title_32, T_INK, line);
+    ui_text(t, &font_text_16, T_MUTED, "Open firmware for the Guition JC8012P4A1C desk display");
+
+    ui_eyebrow(c, T_BRAND, "Source code and instructions");
+    lv_obj_t *url = ui_box(c, LV_FLEX_FLOW_ROW, 0);
+    lv_obj_set_style_bg_color(url, T_PANEL_HI, 0);
+    lv_obj_set_style_bg_opa(url, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(url, 12, 0);
+    lv_obj_set_style_pad_hor(url, 18, 0);
+    lv_obj_set_style_pad_ver(url, 12, 0);
+    ui_text(url, &font_bold_24, T_INK, PROJECT_URL);
+
+    ui_eyebrow(c, T_BRAND, "Licence");
+    lv_obj_t *w = ui_wrap(c, &font_text_18, T_INK, "Free software under the " PROJECT_LICENCE ". Copyright " PROJECT_AUTHOR " and contributors.");
+    lv_obj_set_width(w, lv_pct(100));
+    w = ui_wrap(c, &font_text_16, T_MUTED, "You may use, change and share it. If you pass on a changed version, pass on its source under the same licence and keep these notices. It comes without any warranty.");
+    lv_obj_set_width(w, lv_pct(100));
+
+    ui_eyebrow(c, T_BRAND, "This display");
+    w = ui_wrap(c, &font_text_16, T_MUTED, OWN_IS_PUBLIC ? "Built with the standard configuration." : "Built with its owner's own configuration, which is not part of the published source.");
+    lv_obj_set_width(w, lv_pct(100));
+
+    ui_eyebrow(c, T_BRAND, "Built on");
+    w = ui_wrap(c, &font_text_16, T_MUTED, "ESP-IDF, LVGL, Lucide icons, Natural Earth map data and the board vendor's drivers. The full list with licences is in the source, in THIRD-PARTY-NOTICES.md.");
+    lv_obj_set_width(w, lv_pct(100));
 }
 
 // Lock & sleep: the sleep schedule, locking when nobody is there, and the code.
@@ -1921,6 +1963,7 @@ lv_obj_t *settings_build(void)
     case SET_DEVICE:   set_device(pane); break;
     case SET_PRIVACY:  set_privacy(pane); break;
     case SET_WIFI:     set_wifi(pane); break;
+    case SET_ABOUT:    set_about(pane); break;
     default:           set_display(pane); break;
     }
     settings_tick();

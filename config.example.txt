@@ -7,7 +7,7 @@
 #
 # After changing a place, run `python3 tools/make_maps.py` once: it redraws the rain maps.
 
-# Weather places, exactly two: name | latitude | longitude | unit (C or F)
+# Weather places, one or two: name | latitude | longitude | unit (C or F)
 # Use the town centre, not a street address: the coordinates are sent to the weather service.
 place New York | 40.7128 | -74.0060 | F
 place London | 51.5074 | -0.1278 | C
@@ -23,7 +23,7 @@ market MSFT | MSFT | Microsoft | share
 market NVDA | NVDA | NVIDIA | share
 market GOOGL | GOOGL | Alphabet | share
 
-# Sales pipelines from HubSpot, exactly two: pipeline name | HubSpot pipeline id
+# Sales pipelines from HubSpot, one or two: pipeline name | HubSpot pipeline id
 # Each is followed by exactly five columns: column name | the HubSpot stage ids that fold into it.
 # The last column is work already won and under way. The ids are in HubSpot under Settings, Objects, Deals, Pipelines.
 pipeline Sales | default
@@ -32,12 +32,6 @@ stage Qualified | qualifiedtobuy
 stage Proposal | presentationscheduled, decisionmakerboughtin
 stage Contract | contractsent
 stage Won | closedwon
-pipeline Partners | partners
-stage New | partners-new
-stage Qualified | partners-qualified
-stage Proposal | partners-proposal
-stage Contract | partners-contract
-stage Won | partners-won
 
 # A tile whose source is not connected either says how to connect it (off) or shows made-up
 # figures marked SAMPLE (on). This is the starting value; the display has a switch under Settings, Data.

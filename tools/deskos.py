@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """deskos: manage the tinyDeskOS desk display from this Mac.
 
+  deskos doctor      check that this Mac has everything needed, and say what is missing (changes nothing)
+  deskos toolchain   download ESP-IDF into toolchain/ (about 4 GB), if you have no ESP-IDF yet
+  deskos backup      save the board's factory firmware to backup/ over USB, before the first install
+  deskos key         create this display's own signing key in owner/keys/ (once)
+  deskos wifi-chip   build the firmware for the board's Wi-Fi chip (once, and after an ESP-IDF change)
   deskos install     first-time USB install: wipes the board, flashes tinyDeskOS, asks for Wi-Fi settings
   deskos flash       USB install without asking for settings (wipes the board)
   deskos usb-update  reflash tinyDeskOS over USB but keep the saved settings
@@ -18,6 +23,9 @@
   deskos log         show the display's log over Wi-Fi as it comes in (also saved in logs/)
   deskos monitor     show the display's log over USB
   deskos restore     put the factory firmware back from backup/
+
+Setting a display up from scratch is described step by step in SETUP.md.
+Source and licence (GPL 3.0 or later): https://github.com/HoffiMC89/tinyDeskOS
 """
 import csv
 import getpass
@@ -37,7 +45,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FW = ROOT / "firmware"
 BUILD = FW / "build"
-IDF = ROOT / "toolchain" / "esp-idf"
+IDF = Path(os.environ.get("IDF_PATH") or ROOT / "toolchain" / "esp-idf")
+IDF_VERSION = "v6.1.1"                          # the ESP-IDF release this project is built and tested with
+KEY = ROOT / "owner" / "keys" / "signing.pem"   # this display's update-signing key: private, never committed
+BACKUP = ROOT / "backup" / "factory-full-16MB.bin"
+PROJECT_URL = "https://github.com/HoffiMC89/tinyDeskOS"
 HUB_PORT = 8787
 BAUD = "460800"
 
@@ -160,9 +172,9 @@ def read_config(path):
                 raise ValueError
         except (IndexError, ValueError):
             sys.exit(f"{Path(path).name} line {n} is not understood: {raw.strip()}")
-    bad = (len(c["places"]) != 2 and "exactly two places") or (not 1 <= len(c["areas"]) <= 12 and "1 to 12 focus areas") or \
+    bad = (not 1 <= len(c["places"]) <= 2 and "one or two places") or (not 1 <= len(c["areas"]) <= 12 and "1 to 12 focus areas") or \
           (not 1 <= len(c["markets"]) <= 6 and "1 to 6 markets") or \
-          ((len(c["pipes"]) != 2 or any(len(p[2]) != 5 for p in c["pipes"])) and "exactly two pipelines with five columns each") or \
+          ((not 1 <= len(c["pipes"]) <= 2 or any(len(p[2]) != 5 for p in c["pipes"])) and "one or two pipelines with five columns each") or \
           (any(len(a) > 23 for a in c["areas"]) and "focus areas of at most 23 characters")
     if bad:
         sys.exit(f"{Path(path).name} needs {bad}.")
@@ -188,6 +200,7 @@ def _config_header(c, public):
            "#pragma once", "", f"#define OWN_IS_PUBLIC {1 if public else 0}",
            "#define OWN_FOCUS_AREAS " + q("".join(a + "\n" for a in c["areas"])).replace("\n", "\\n"),
            "#define OWN_MARKETS " + ", ".join("{ %s, %s, %s, %s }" % (q(a), q(b), q(n), "true" if x else "false") for a, b, n, x in c["markets"]),
+           f"#define OWN_PIPES_N {len(c['pipes'])}",
            "#define OWN_PIPES \\\n    " + pipes,
            f"#define OWN_LOOK_NAME {q(c['name'])}", f"#define OWN_LOOK_RADIUS {c['radius']}",
            "#define OWN_LOOK_LIGHT { " + ", ".join(f"0x{c['colours'][t][0]:06X}" for t in tokens) + " }",
@@ -241,6 +254,119 @@ def _portfolio_header(src, sample):
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------- first-time setup: checks, toolchain, backup, key
+
+def _idf_version():
+    try:
+        return subprocess.run(["git", "-C", str(IDF), "describe", "--tags"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return ""
+
+
+def _usb_ports():
+    return sorted(Path("/dev").glob("cu.usbserial-*")) + sorted(Path("/dev").glob("cu.usbmodem*"))
+
+
+def cmd_doctor():
+    """Everything a first install needs, one line each. Reads only; the board is not touched."""
+    import importlib.util, platform
+    rows, todo = [], []
+
+    def row(ok, what, detail, fix=None):
+        rows.append(("ok     " if ok else "MISSING", what, detail))
+        if not ok and fix:
+            todo.append(fix)
+
+    row(platform.system() == "Darwin", "macOS", platform.mac_ver()[0] or platform.system(), "The tools are written for macOS.")
+    have_idf = (IDF / "export.sh").exists()
+    ver = _idf_version() if have_idf else ""
+    row(have_idf, "ESP-IDF", f"{ver or 'found'} in {IDF}" if have_idf else "not found",
+        "./deskos toolchain      (downloads ESP-IDF, about 4 GB; or set IDF_PATH to one you have)")
+    if have_idf and ver and not ver.startswith(IDF_VERSION[:4]):
+        rows.append(("NOTE   ", "ESP-IDF version", f"{ver}; this project is tested with {IDF_VERSION}"))
+    row(importlib.util.find_spec("esptool") is not None, "esptool", "ready" if importlib.util.find_spec("esptool") else "not in this Python",
+        "esptool comes with ESP-IDF: run ./deskos toolchain first")
+    row(KEY.exists(), "Signing key", "owner/keys/signing.pem" if KEY.exists() else "none yet",
+        "./deskos key            (creates this display's own key)")
+    row(BACKUP.exists() and BACKUP.stat().st_size == 16 * 1024 * 1024, "Factory backup", "backup/factory-full-16MB.bin" if BACKUP.exists() else "none yet",
+        "./deskos backup         (with the board on USB, before the first install)")
+    c6 = ROOT / "coprocessor" / "build" / "deskos_wifi_c6.bin"
+    row(c6.exists(), "Wi-Fi chip firmware", "built" if c6.exists() else "not built yet", "./deskos wifi-chip      (builds it; a few minutes)")
+    own = (ROOT / "owner" / "config.txt").exists()
+    rows.append(("ok     ", "Configuration", "owner/config.txt" if own else "the defaults from config.example.txt (fine to start with)"))
+    ports = _usb_ports()
+    rows.append(("ok     " if ports else "-      ", "Board on USB", ports[0].name if ports else "not plugged in (needed for backup and install)"))
+    hooks = subprocess.run(["git", "-C", str(ROOT), "config", "core.hooksPath"], capture_output=True, text=True).stdout.strip()
+    rows.append(("ok     " if hooks else "-      ", "Commit check", "on" if hooks else "off (only matters if you commit: git config core.hooksPath tools/git-hooks)"))
+    for state, what, detail in rows:
+        print(f"  {state}  {what:<20} {detail}")
+    if todo:
+        print("\nNext, in this order:")
+        for t in todo:
+            print("  " + t)
+    else:
+        print("\nEverything a first install needs is here. Next: ./deskos install")
+
+
+def cmd_toolchain():
+    """Download ESP-IDF and its compilers into toolchain/. Nothing is installed outside this folder."""
+    target = ROOT / "toolchain" / "esp-idf"
+    if (target / "export.sh").exists():
+        sys.exit(f"ESP-IDF is already in {target} ({_idf_version() or 'version unknown'}).")
+    print(f"This downloads ESP-IDF {IDF_VERSION} and its compilers from github.com/espressif into toolchain/ (about 4 GB).")
+    if input("Go ahead? [y/N] ").lower() != "y":
+        sys.exit("Nothing downloaded.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    run(["git", "clone", "--depth", "1", "--branch", IDF_VERSION, "--recursive", "--shallow-submodules",
+         "https://github.com/espressif/esp-idf.git", str(target)])
+    env = dict(os.environ, IDF_TOOLS_PATH=str(ROOT / "toolchain" / "espressif"))
+    run([str(target / "install.sh"), "esp32p4,esp32c6"], env=env)
+    print("\nESP-IDF is ready. Check with: ./deskos doctor")
+
+
+def cmd_backup():
+    """Read the whole flash (16 MB) into backup/ so the factory firmware can be put back. Never overwrites."""
+    if BACKUP.exists():
+        sys.exit(f"There already is a backup: {BACKUP}. It is kept as it is.\n"
+                 "If the board already runs tinyDeskOS, a new read would save tinyDeskOS, not the factory firmware.")
+    print("This reads the board's whole memory over USB (about 3 minutes) and changes nothing on it.\n"
+          "Do it BEFORE the first install: afterwards the factory firmware is gone from the board.")
+    BACKUP.parent.mkdir(exist_ok=True)
+    part = BACKUP.with_suffix(".part")
+    esptool("read-flash", "0", "0x1000000", str(part))
+    if part.stat().st_size != 16 * 1024 * 1024:
+        sys.exit("The read came out short. Try again with another cable or port; nothing was changed on the board.")
+    part.rename(BACKUP)
+    digest = hashlib.sha256(BACKUP.read_bytes()).hexdigest()
+    BACKUP.with_suffix(".sha256").write_text(f"{digest}  {BACKUP.name}\n")
+    print(f"\nSaved {BACKUP} (sha256 {digest[:16]}...). Keep a copy somewhere else too.")
+
+
+def cmd_key():
+    """Create this display's signing key. The display only accepts updates signed with it."""
+    if KEY.exists():
+        sys.exit(f"There already is a key: {KEY}. It is kept as it is: a new key could not update a display installed with the old one.")
+    KEY.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(KEY.parent, 0o700)
+    run([sys.executable, "-m", "espsecure", "generate-signing-key", "--version", "2", "--scheme", "rsa3072", str(KEY)])
+    os.chmod(KEY, 0o600)
+    print(f"\nCreated {KEY}. Back it up somewhere safe and never share or commit it:\n"
+          "without it this display can only be updated over USB, and with it anyone could update it.")
+
+
+def cmd_wifi_chip():
+    """Build the ESP32-C6 firmware that gives the board Wi-Fi (flashed along with the first install)."""
+    cp, env_sh = ROOT / "coprocessor", ROOT / "tools" / "env.sh"
+    first = "" if (cp / "sdkconfig").exists() else "idf.py set-target esp32c6 && "
+    run(["/bin/zsh", "-c", f'. "{env_sh}" >/dev/null 2>&1 && cd "{cp}" && {first}idf.py build'])
+    print("\nWi-Fi chip firmware built.")
+
+
+def _need_key():
+    if not KEY.exists():
+        sys.exit("This display has no signing key yet. Create it once with: ./deskos key")
+
+
 def gen_portfolio():
     """The holdings as C headers: firmware/config/ for this display, firmware/config/public/ with the example."""
     own = ROOT / "owner" / "portfolio.txt"
@@ -259,6 +385,7 @@ def cmd_config():
 
 
 def cmd_build():
+    _need_key()
     gen_portfolio()
     gen_owner()
     ver = (FW / "version.txt").read_text().split()[0]
@@ -268,9 +395,10 @@ def cmd_build():
 
 
 def _wipe_and_flash():
-    backup = ROOT / "backup" / "factory-full-16MB.bin"
-    if not backup.exists() or backup.stat().st_size != 16 * 1024 * 1024:
-        sys.exit("No complete factory backup in backup/. Refusing to wipe the board.")
+    if not BACKUP.exists() or BACKUP.stat().st_size != 16 * 1024 * 1024:
+        sys.exit("No complete factory backup in backup/. Refusing to wipe the board. Make one first with: ./deskos backup")
+    if not (ROOT / "coprocessor" / "build" / "deskos_wifi_c6.bin").exists():
+        sys.exit("The Wi-Fi chip firmware is not built yet. Build it once with: ./deskos wifi-chip")
     cmd_build()
     print("\nWiping the board and installing tinyDeskOS...")
     esptool("erase-flash")
@@ -1117,7 +1245,8 @@ def cmd_restore():
 
 def main():
     cmds = {"install": cmd_install, "flash": cmd_flash, "usb-update": cmd_usb_update, "settings": cmd_settings, "build": cmd_build,
-            "deploy": cmd_deploy, "look": cmd_look, "config": cmd_config, "google": cmd_google, "calendar": cmd_calendar, "hubspot": cmd_hubspot, "slack": cmd_slack, "personal-calendar": cmd_personal_calendar, "preview": cmd_preview, "monitor": cmd_monitor, "log": cmd_log, "status": cmd_status, "focus-export": cmd_focus_export, "restore": cmd_restore}
+            "deploy": cmd_deploy, "look": cmd_look, "config": cmd_config, "doctor": cmd_doctor, "toolchain": cmd_toolchain,
+            "backup": cmd_backup, "key": cmd_key, "wifi-chip": cmd_wifi_chip, "google": cmd_google, "calendar": cmd_calendar, "hubspot": cmd_hubspot, "slack": cmd_slack, "personal-calendar": cmd_personal_calendar, "preview": cmd_preview, "monitor": cmd_monitor, "log": cmd_log, "status": cmd_status, "focus-export": cmd_focus_export, "restore": cmd_restore}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         print(__doc__)
         sys.exit(1)

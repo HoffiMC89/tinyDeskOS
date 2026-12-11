@@ -17,6 +17,7 @@ import sys
 
 BLOCKED_PATHS = [
     (r"^owner/", "this display's own folder"), (r"^firmware/config/", "generated from the owner folder"),
+    (r"(^|/)CLAUDE\.local\.md$", "one person's own rules for Claude"), (r"(^|/)setup-report\.txt$", "a setup report"),
     (r"(^|/)keys/", "a signing key folder"), (r"\.(pem|key|p12)$", "a key file"),
     (r"(^|/)portfolio\.txt$", "your holdings"), (r"(^|/)pf_config\.h$", "your holdings, generated"),
     (r"(^|/)appearance\.txt$", "your appearance file"), (r"(^|/)(logs|previews|backup|reference|focus)/", "private data or vendor material"),

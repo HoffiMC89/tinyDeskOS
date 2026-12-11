@@ -45,3 +45,6 @@ appearance.txt
 *.pem
 *.key
 .cache/
+
+# written by ./deskos report
+setup-report.txt

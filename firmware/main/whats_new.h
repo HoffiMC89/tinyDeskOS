@@ -5,8 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#define WHATS_NEW_FOR "0.9.11"
-#define WHATS_NEW     "\xC2\xB7 Demo mode under Settings, Privacy: made-up data on every screen, for filming or showing the display"
+#define WHATS_NEW_FOR "0.9.12"
+#define WHATS_NEW     "\xC2\xB7 Demo mode no longer takes internal memory while it is off"
 
 // The note's text for the running `version`. Notes written for another version are left out.
 static inline void whats_new_text(char *out, size_t len, const char *version)

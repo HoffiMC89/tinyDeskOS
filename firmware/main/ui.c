@@ -1,5 +1,9 @@
 // tinyDeskOS shell: screens and navigation, top bars, notification toasts and store, night mode.
 #include "demo.h"
+#include <stdlib.h>
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -26,8 +30,18 @@ static lv_obj_t *s_toast;
 // Two lists: the owner's, and a made-up one that is on show in demo mode. What arrives from the
 // owner's sources during demo mode goes into the owner's list unseen and is there afterwards.
 static bool s_demo_note;                 // the notification being raised is demo mode's own
-static ui_note_t s_notes_real[NOTES_MAX], s_notes_demo[NOTES_MAX];
+static ui_note_t s_notes_real[NOTES_MAX], *s_notes_demo;       // demo mode's list: made when first needed, in external memory
 static int s_note_n_real, s_note_n_demo;
+
+bool ui_demo_room(void)
+{
+#ifdef ESP_PLATFORM
+    if (!s_notes_demo) s_notes_demo = heap_caps_calloc(NOTES_MAX, sizeof(ui_note_t), MALLOC_CAP_SPIRAM);
+#else
+    if (!s_notes_demo) s_notes_demo = calloc(NOTES_MAX, sizeof(ui_note_t));
+#endif
+    return s_notes_demo != NULL;
+}
 #define s_notes  (demo_on() ? s_notes_demo : s_notes_real)
 #define s_note_n (*(demo_on() ? &s_note_n_demo : &s_note_n_real))
 

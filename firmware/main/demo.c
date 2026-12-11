@@ -12,8 +12,10 @@ bool demo_on(void) { return s_on; }
 
 void demo_set(bool on)
 {
-    s_on = on;
-    data_demo_show(on);
+    if (on && !ui_demo_room()) on = false;          // no memory for it: it stays off
+    s_on = on;                                      // set before the made-up data is built: its names depend on it
+    if (on && !data_demo_show(true)) s_on = on = false;
+    if (!on) data_demo_show(false);
     focus_log_demo(on);
     meet_log_demo(on);
     ui_demo_changed(on);

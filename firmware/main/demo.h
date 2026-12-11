@@ -32,7 +32,8 @@ const char *demo_area_name(int id);     // the areas those sessions belong to, 1
 int demo_area_id(const char *name);
 
 // Each part of the software that keeps data of its own swaps in sample data when asked.
-void data_demo_show(bool on);           // data.c: the dashboard's data
+bool data_demo_show(bool on);           // data.c: the dashboard's data; false: no memory for it
+bool ui_demo_room(void);                // ui.c: makes room for demo mode's notifications; false: no memory
 void focus_log_demo(bool on);           // focus_log.c: the focus sessions
 void meet_log_demo(bool on);            // meet_log.c: the meeting record
 void ui_demo_changed(bool on);          // ui.c: notifications, then redraw

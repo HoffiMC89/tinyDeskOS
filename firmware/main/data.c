@@ -14,13 +14,16 @@
 
 // Two sets of data: the real one, which the sources write into, and a made-up one for demo mode.
 // The screens read whichever is on show; the sample generators below write into whichever s_fill names.
-static dash_data_t s_real, s_demo;
+// The made-up one takes 24 KB, so it is only created when demo mode is first switched on, and in
+// external memory: internal memory is what the display runs short of.
+static dash_data_t s_real, *s_demo_p;
 static dash_data_t *s_fill = &s_real;
 static bool s_show_demo;
+#define s_demo (*s_demo_p)
 #define s_data (*s_fill)
-#define FILL_DEMO (s_fill == &s_demo)
+#define FILL_DEMO (s_demo_p && s_fill == s_demo_p)
 
-const dash_data_t *data_get(void) { return s_show_demo ? &s_demo : &s_real; }
+const dash_data_t *data_get(void) { return s_show_demo ? s_demo_p : &s_real; }
 dash_data_t *data_mut(void) { return &s_real; }
 
 static void meeting(int i, const char *title, const char *who, const char *where, int in_min, int minutes, bool booked)
@@ -65,6 +68,8 @@ static void quote(const char *sym, const char *name, bool is_index, int cents, i
 
 static void demo_personal(void);
 static task_t *demo_tasks(void);
+static meeting_t *cal_store_of(int demo);
+static meeting_t *pcal_store_of(int demo);
 
 void data_demo_init(void)
 {
@@ -238,17 +243,25 @@ static void demo_stamp(void)
 }
 
 // Builds the made-up set afresh (its meetings are counted from now) and puts it on show, or takes it off.
-void data_demo_show(bool on)
+// Returns false when there is no memory for it; then nothing changes.
+bool data_demo_show(bool on)
 {
     if (on) {
-        s_fill = &s_demo;
+#ifdef ESP_PLATFORM
+        if (!s_demo_p) s_demo_p = heap_caps_calloc(1, sizeof(dash_data_t), MALLOC_CAP_SPIRAM);
+#else
+        if (!s_demo_p) s_demo_p = calloc(1, sizeof(dash_data_t));
+#endif
+        if (!s_demo_p || !demo_tasks() || !cal_store_of(1) || !pcal_store_of(1)) return false;
+        s_fill = s_demo_p;
         data_demo_init();
         s_fill = &s_real;
         demo_stamp();
     }
-    s_show_demo = on;
+    s_show_demo = on && s_demo_p;
     s_real.rev++;
-    s_demo.rev = s_real.rev;
+    if (s_demo_p) s_demo.rev = s_real.rev;
+    return true;
 }
 
 // A tick on a made-up task: on screen only.

@@ -4,7 +4,9 @@ Open firmware for the Guition JC8012P4A1C, a 10.1-inch touch display with an ESP
 board into a desk dashboard that runs on its own over Wi-Fi: your next meetings, your tasks, a focus
 timer, the weather, the markets and a sales pipeline, at a glance.
 
-![The dashboard](docs/dashboard.png)
+![tinyDeskOS on the display, in its printed stand](docs/stand-dashboard.jpg)
+
+*The screen shows demo data only: the meetings, tasks, names and numbers are made up.*
 
 Everything is drawn on the device with LVGL 9. There is no cloud service in between and no account
 to create: the display talks straight to the services you connect, with your own keys.
@@ -23,17 +25,29 @@ to create: the display talks straight to the services you connect, with your own
 | **Lock and sleep** | A code, locking when nobody is at the desk, a sleep schedule and a dim night clock. |
 | **Appearance** | Six themes, each light and dark, your own name or logo at the top. |
 
+![The dashboard](docs/dashboard.png)
+
 | | |
 |---|---|
-| ![Dark theme](docs/dashboard-dark.png) | ![Focus session](docs/focus.png) |
-| ![Tasks](docs/tasks.png) | ![Rain map](docs/rain-map.png) |
+| ![Dark theme](docs/dashboard-dark.png) | ![Calendar](docs/calendar.png) |
+| ![Five-minute heads-up before a meeting](docs/heads-up.png) | ![Focus session](docs/focus.png) |
+| ![Focus statistics](docs/statistics.png) | ![Tasks](docs/tasks.png) |
+| ![Rain map](docs/rain-map.png) | ![Sales pipeline](docs/pipeline.png) |
 
-The pictures show sample data. They are made by the preview tool in this repository, which draws the
-real screens on a Mac without the board.
+Six themes, each in light and dark, and a second, personal view:
+
+| | | |
+|---|---|---|
+| ![Ocean theme](docs/theme-ocean.png) | ![Sand theme, dark](docs/theme-sand-dark.png) | ![Personal view](docs/personal.png) |
+
+Every picture shows made-up data. The screens are drawn in the display's demo mode by the preview
+tool in this repository, which draws the real screens on a Mac without the board. The pictures of the stand,
+with and without the display, are computer renderings of the stand's model, not photographs. All screens are in
+[docs/tinyDeskOS-screens.pdf](docs/tinyDeskOS-screens.pdf).
 
 ## A stand to print
 
-![The stand with the display](stand/stand_with_screen_front.png)
+![The printable stand](docs/stand-bare.jpg)
 
 The display comes as a bare panel. [stand/](stand/) holds a desk stand designed for it, ready for a
 3D printer: one part, no supports, no screws. The display leans back at a comfortable angle, rests
@@ -119,8 +133,7 @@ a tile whose source is not connected says so and names the command that connects
 | Personal calendar | `./deskos personal-calendar` | a second private link |
 
 Settings, Data on the display shows the state of each source. The switch "Show sample data" there
-fills unconnected tiles with made-up figures marked SAMPLE, which is how the pictures at the top
-were made.
+fills unconnected tiles with made-up figures marked SAMPLE.
 
 ![Appearance settings](docs/appearance.png)
 

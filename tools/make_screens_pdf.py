@@ -133,11 +133,13 @@ p.desc { font-size: 10.5pt; line-height: 1.4; margin: 0 0 5mm; color: #45525F; m
 
 def shoot(folder):
     """Every screen of the public build into `folder`: the sample-data run, then each special mode."""
-    env = dict(os.environ, DESKOS_FAKE_TIME="1797000300", DESKOS_DEMO="1")
+    base = dict(os.environ, DESKOS_FAKE_TIME="1797000300")
+    env = dict(base, DESKOS_DEMO_MODE="1")           # demo mode: made-up data that looks real, no SAMPLE marks
     quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run([str(PREVIEW), str(folder)], env=env, **quiet)
-    for mode in ("LOCK", "TASKS", "FOCUS", "HEAD", "AREA", "FIND", "SETUP"):
+    for mode in ("LOCK", "TASKS", "FOCUS", "HEAD", "AREA", "FIND"):
         subprocess.run([str(PREVIEW), str(folder)], env=dict(env, **{f"DESKOS_ONLY_{mode}": "1"}), **quiet)
+    subprocess.run([str(PREVIEW), str(folder)], env=dict(base, DESKOS_ONLY_SETUP="1"), **quiet)   # a fresh install, without demo mode
 
 
 def main():
@@ -165,7 +167,7 @@ def main():
                 "It runs on its own over Wi-Fi and shows the working day at a glance: meetings, tasks, focus sessions, a sales pipeline, "
                 "weather, markets and a personal view.</p>"
                 f"<p>This document shows {n} screens of the standard build, grouped by area. Apart from the first three they are filled "
-                f"with sample data: the names, deals, tasks, meetings and holdings are made up.</p><ul>{items}</ul>"
+                f"with made-up data, drawn in the display's demo mode: the names, deals, tasks, meetings and holdings are not real.</p><ul>{items}</ul>"
                 f"<p class='src'>Source code and instructions: {URL} · GNU General Public License, version 3 or later</p></div>"]
         for i, (g, title, pic, desc) in enumerate(PAGES, 1):
             html.append(f"<div class='page'><div class='eyebrow'>{esc(g)}</div><h2>{esc(title)}</h2><p class='desc'>{esc(desc)}</p>"

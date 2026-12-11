@@ -1,42 +1,164 @@
 # tinyDeskOS
 
-A standalone desk dashboard for the Guition JC8012P4A1C (ESP32-P4 + ESP32-C6, 10.1" 800x1280 touch).
+Open firmware for the Guition JC8012P4A1C, a 10.1-inch touch display with an ESP32-P4. It turns the
+board into a desk dashboard that runs on its own over Wi-Fi: your next meetings, your tasks, a focus
+timer, the weather, the markets and a sales pipeline, at a glance.
 
-## Commands (run from this folder in Terminal)
+![The dashboard](docs/dashboard.png)
+
+Everything is drawn on the device with LVGL 9. There is no cloud service in between and no account
+to create: the display talks straight to the services you connect, with your own keys.
+
+## What it does
+
+| | |
+|---|---|
+| **Dashboard** | Clock and weather, the next three meetings, tasks by priority, and a row of numbers. Tiles can be added, removed and rearranged on the display. A second, personal view sits one tap away. |
+| **Calendar** | Day and five-day view, meeting details, overlaps. A pop-up five minutes before a meeting and a countdown one minute before. |
+| **Tasks** | Tasks by priority from a list you keep in Slack, with search. Tick one off on the display. |
+| **Focus** | 25, 50 or 90 minute sessions that hold notifications back, pause when you leave the desk, and keep statistics by area. |
+| **Weather** | Forecast and a rain map for two places. |
+| **Markets and portfolio** | Quotes, and the value of your own holdings. The share counts never leave the display. |
+| **Sales pipeline** | Deals by stage from HubSpot. |
+| **Lock and sleep** | A code, locking when nobody is at the desk, a sleep schedule and a dim night clock. |
+| **Appearance** | Six themes, each light and dark, your own name or logo at the top. |
+
+| | |
+|---|---|
+| ![Dark theme](docs/dashboard-dark.png) | ![Focus session](docs/focus.png) |
+| ![Tasks](docs/tasks.png) | ![Rain map](docs/rain-map.png) |
+
+The pictures show sample data. They are made by the preview tool in this repository, which draws the
+real screens on a Mac without the board.
+
+## Where the project stands
+
+tinyDeskOS runs every day on its author's display. It is not yet a finished product for others:
+
+- The tools are written for macOS.
+- There is no guided setup yet. Installing means following the steps below and being comfortable
+  with a terminal.
+- The tool expects ESP-IDF 6.1 either in a `toolchain/` folder next to the code or at `IDF_PATH`.
+- Two weather places and two sales pipelines are fixed numbers for now.
+- A display with only some of the services connected shows sample data on the other tiles; clear
+  "not set up" states are still to come.
+
+## What you need
+
+- A Guition JC8012P4A1C (ESP32-P4 with an ESP32-C6 for Wi-Fi, 16 MB flash, 800 x 1280 panel).
+  Other boards will not work without changes to `firmware/main/board.c`.
+- A USB-C cable for the first install. After that, updates go over Wi-Fi.
+- A Mac with Python 3 and ESP-IDF 6.1.
+
+## Installing
+
+Run these from the folder that holds this file.
 
 | Command | What it does |
 |---|---|
-| `./deskos install` | First time only, over USB: checks the factory backup exists, wipes the board, installs tinyDeskOS, asks for Wi-Fi and timezone |
-| `./deskos deploy` | Builds a signed update and serves it on this Mac; the display picks it up over Wi-Fi within 30 s |
+| `./deskos install` | First time, over USB: checks that a backup of the factory firmware exists, wipes the board, installs tinyDeskOS and asks for Wi-Fi and timezone |
+| `./deskos deploy` | Builds a signed update and offers it on your Mac; the display fetches it over Wi-Fi within 30 seconds |
 | `./deskos settings` | Changes Wi-Fi or timezone over USB |
-| `./deskos monitor` | Shows the display's log over USB (Ctrl+] to quit) |
-| `./deskos restore` | Puts the factory firmware back from `backup/` |
+| `./deskos status` | Asks the running display for its version |
+| `./deskos log` | Shows the display's log over Wi-Fi |
+| `./deskos restore` | Puts the factory firmware back from your backup |
 
-Bump `firmware/version.txt` before each `deploy`; the display installs any version that differs from the one it runs.
+`./deskos` with no arguments lists every command, including the ones that connect a calendar, the
+Slack task list and HubSpot. Each of those asks for its key with hidden input and hands it to the
+display over USB. Keys are stored on the display only, never in a file on your Mac.
+
+Raise the number in `firmware/version.txt` before each `deploy`.
+
+## Making it yours
+
+The code is the same for everyone. What belongs to one display lives in a folder called `owner`
+next to the code, which is never committed:
+
+| File | What it holds |
+|---|---|
+| `owner/config.txt` | Your two weather places, focus areas, market symbols, HubSpot pipelines and your own theme. Start from `config.example.txt`. |
+| `owner/appearance.txt` | Theme, the name or logo at the top, and what the two views are called. Start from `appearance.example.txt`. Most of it can also be set on the display under Settings, Appearance. |
+| `owner/portfolio.txt` | Your holdings. Start from `portfolio.example.txt`. |
+| `owner/brand/` | Your own fonts and logo, if you want them built in (`tools/make_assets.sh owner`). |
+
+Without that folder the build uses the examples, and that is what the pictures above show.
+
+![Appearance settings](docs/appearance.png)
 
 ## How it stays private and safe
 
-- All firmware is built from source in `firmware/`. There is no camera or microphone code, and Bluetooth is disabled. The speaker plays notification chimes only (`firmware/main/audio.c`).
-- Outside hosts the display contacts: `api.open-meteo.com` (weather; sends two town-centre coordinates) and `query1.finance.yahoo.com` (quotes; sends ticker symbols). Tickers are listed in `firmware/main/mkt_api.c`, places in `tools/make_maps.py`.
-- The display never listens for connections. It pulls updates from this Mac only while `deskos deploy` runs.
-- Updates must be signed with `keys/deskos-signing.pem` (RSA-3072). Unsigned or wrongly signed images are rejected.
-  **Back up this key.** Without it, you can only update over USB.
-- A new firmware must run for 60 s with Wi-Fi before it is kept; otherwise the board rolls back to the previous one.
-- No eFuses are burned, so everything can be undone over USB (`./deskos restore`).
-- The System page lists every host the display has contacted.
+- All firmware is built from the source in `firmware/`. Bluetooth is off. The microphone is not used.
+- The camera is used on the device only, to notice movement and room light. Its picture is reduced
+  to 576 grey values on the chip and dropped; nothing is stored or sent. A red dot shows while the
+  sensor is on, and both uses can be switched off.
+- The display never listens for connections. It asks your Mac for an update only while
+  `./deskos deploy` is running.
+- Updates must be signed with your own key. A new version has to run for a minute with Wi-Fi before
+  it is kept; otherwise the board goes back to the previous one.
+- Settings, Privacy on the display lists every host it has contacted.
+- Nothing is burned into the chip, so the factory firmware can always be put back over USB.
+
+## The preview tool
+
+`tools/preview` builds the real screens for macOS and saves them as pictures, so a change can be
+looked at before it goes anywhere near the board.
+
+```
+./deskos config
+cd tools/preview && make PUBLIC=1
+./build/preview-public <an empty folder>
+```
+
+`make` without `PUBLIC=1` builds with your `owner` folder. `DESKOS_FAKE_TIME=<unix seconds>` stops
+the clock, so two runs produce identical pictures that can be compared file by file.
 
 ## Layout
 
-- `firmware/`: ESP-IDF 6.1.1 + LVGL 9 project (`main/board.c` display/touch, `net.c` Wi-Fi and connection log, `updater.c` OTA, `ui.c` launcher)
-- `tools/`: the `deskos` script and the toolchain environment
-- `toolchain/`: ESP-IDF and compilers (about 4 GB)
-- `keys/`: your firmware signing key (private, keep out of git)
-- `backup/`: full 16 MB dump of the factory firmware
-- `reference/`: vendor demo source, used only for the panel's startup sequence
+- `firmware/`: the ESP-IDF project. `main/board.c` drives display and touch, `net.c` Wi-Fi,
+  `updater.c` updates, `ui*.c` the screens, `*_api.c` one file per service.
+- `firmware/assets/`: the open fonts, icons, logo and map data the public build is made from.
+- `tools/`: the `deskos` tool, the asset generators, the preview and the commit check.
+- `coprocessor/`: the firmware project for the ESP32-C6 that provides Wi-Fi.
+- `docs/`: the pictures in this file.
+
+## Working on the code
+
+Switch the commit check on once after cloning:
+
+```
+git config core.hooksPath tools/git-hooks
+```
+
+It refuses a commit that contains a key, a private file or anything shaped like a token, a private
+calendar link, a home-network address or an email address.
 
 ## Hardware notes
 
-- Chip ESP32-P4 rev v3.2, 16 MB flash, 32 MB PSRAM. USB-serial is a CH340.
-- Panel JD9365 "new panel" timing: 2 lanes at 1500 Mbps, 70 MHz DPI clock.
-- Pins: LCD reset 27, backlight 23, touch GSL3680 on I2C 7/8 (reset 22, int 21), C6 over SDIO (CMD 19, CLK 18, D0-D3 14-17, reset 54).
-- The touch driver (`firmware/components/esp_lcd_touch_gsl3680`) comes from the vendor and includes a closed coordinate library for the touch chip. That chip has no network access.
+- ESP32-P4 rev 3.2, 16 MB flash, 32 MB PSRAM. USB-serial is a CH340.
+- Panel JD9365: 2 lanes at 1500 Mbps, 70 MHz pixel clock.
+- Pins: LCD reset 27, backlight 23, touch GSL3680 on I2C 7/8 (reset 22, interrupt 21), ESP32-C6
+  over SDIO (CMD 19, CLK 18, D0-D3 14-17, reset 54).
+
+## Licence
+
+tinyDeskOS is free software. Copyright (C) 2026 Lars H.
+
+You can redistribute it and/or modify it under the terms of the GNU General Public License as
+published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The full
+text is in [LICENSE](LICENSE).
+
+In short: you may use, change and share it, including on displays you sell or give away. If you pass
+on a changed version, you pass on its source under the same licence and keep the notices.
+
+The parts by others listed below keep their own licences.
+
+## Credits
+
+tinyDeskOS builds on work by others: ESP-IDF, LVGL, the Lucide icons, the Inter, Source Serif and
+Roboto Mono typefaces, Natural Earth map data and the board vendor's drivers. The full list with
+licences is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Guition, ESP32, Slack, HubSpot, Google and the other names here belong to their owners. This
+project is not affiliated with or endorsed by any of them.

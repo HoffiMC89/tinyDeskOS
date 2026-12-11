@@ -9,6 +9,9 @@
 !/.gitignore
 !/README.md
 !/CLAUDE.md
+!/LICENSE
+!/THIRD-PARTY-NOTICES.md
+!/docs/
 !/deskos
 !/appearance.example.txt
 !/portfolio.example.txt

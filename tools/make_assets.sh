@@ -2,7 +2,7 @@
 # Regenerates tinyDeskOS's fonts and logo as LVGL C sources.
 #
 #   tools/make_assets.sh          the public set, from the open fonts in firmware/assets/fonts
-#                                 (Montserrat, SIL Open Font License; Roboto Mono, Apache 2.0)
+#                                 (Inter and Source Serif 4, SIL Open Font License; Roboto Mono, Apache 2.0)
 #                                 and firmware/assets/logo.svg, into firmware/main/assets/
 #   tools/make_assets.sh owner    this display's own set, from the font files and logo in
 #                                 owner/brand/, into owner/assets/ (private, never published).
@@ -15,8 +15,8 @@ if [[ "$1" == owner ]]; then
   typeset -A F; while read -r k v; do [[ -n "$k" && "$k" != \#* ]] && F[$k]="$v"; done < "$A/fonts.txt"
 else
   A="$ROOT/firmware/assets/fonts"; OUT="$ROOT/firmware/main/assets"
-  typeset -A F; F=(serif_light Montserrat-Medium.ttf serif Montserrat-Medium.ttf text Montserrat-Medium.ttf
-                   text_medium Montserrat-Medium.ttf bold Montserrat-Medium.ttf logo ../logo.svg)
+  typeset -A F; F=(serif_light SourceSerif4-Light.ttf serif SourceSerif4-Regular.ttf text Inter-Regular.ttf
+                   text_medium Inter-Medium.ttf bold Inter-SemiBold.ttf logo ../logo.svg)
 fi
 mkdir -p "$OUT"
 TXT="0x20-0x7E,0xA1-0xFF,0x2013,0x2014,0x2026"

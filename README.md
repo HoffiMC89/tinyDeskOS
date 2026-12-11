@@ -52,7 +52,8 @@ with and without the display, are computer renderings of the stand's model, not 
 The display comes as a bare panel. [stand/](stand/) holds a desk stand designed for it, ready for a
 3D printer: one part, no supports, no screws. The display leans back at a comfortable angle, rests
 in the stand by its own weight, and its cable leaves out of sight through the frame. Print
-settings, how to fit the display and how to change the tilt are in [stand/README.md](stand/README.md).
+settings, a technical drawing, how to fit the display and how to change the tilt are in
+[stand/README.md](stand/README.md).
 
 So the whole thing is a display for 50 to 80 dollars, a few dollars of filament, and this
 software.

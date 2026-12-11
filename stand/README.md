@@ -27,8 +27,17 @@ it, a note on how it went is welcome as an issue.
 | `screen_stand.3mf` | most slicers (OrcaSlicer, Bambu Studio, PrusaSlicer, Cura) |
 | `screen_stand.stl` | any slicer |
 | `screen_stand.step` | changing the design in a CAD program |
+| `screen_stand_drawing.pdf` | the technical drawing: three views, main dimensions, tolerances and notes (A3, 1:2) |
 
 One part, 230 x 165 x 139 mm, 133 cm³ of plastic if printed solid.
+
+## Drawing
+
+[![Technical drawing of the stand](screen_stand_drawing.png)](screen_stand_drawing.pdf)
+
+The sheet as a PDF: [screen_stand_drawing.pdf](screen_stand_drawing.pdf). It gives the overall size
+(230 x 165 x 139.4 mm), the 57 degree tilt, the pocket pattern for the display's four bosses
+(212.8 x 128.7 mm) and the general tolerances for a printed part.
 
 ## Print settings
 

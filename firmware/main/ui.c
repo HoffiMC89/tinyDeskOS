@@ -46,6 +46,7 @@ static lv_obj_t *s_bar_focus;
 static void status_dots(lv_obj_t *bar)
 {
     const dash_data_t *d = data_get();
+    if (!d->svc_live && !dash_demo()) return;          // nothing real to report, and no sample data wanted
     lv_obj_t *g = ui_box(bar, LV_FLEX_FLOW_ROW, 8);
     lv_obj_set_height(g, 48);
     lv_obj_set_style_pad_hor(g, 8, 0);
@@ -595,8 +596,8 @@ void ui_show(ui_screen_t s, bool animate)
 {
     theme_sync();
     g_ui_no_enter = !animate && s == s_current;
-    lv_obj_t *scr;
-    switch (s) {
+    lv_obj_t *scr = dash_setup_page(s);        // a source that is not connected says so in place of its page
+    if (!scr) switch (s) {
     case UI_SCR_CALENDAR: scr = calendar_build(); break;
     case UI_SCR_PIPELINE: scr = pipeline_build(); break;
     case UI_SCR_STATUS:   scr = status_build(); break;

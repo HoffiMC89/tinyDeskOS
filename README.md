@@ -40,8 +40,8 @@ tinyDeskOS runs every day on its author's display. It is not yet a finished prod
   with a terminal.
 - The tool expects ESP-IDF 6.1 either in a `toolchain/` folder next to the code or at `IDF_PATH`.
 - Two weather places and two sales pipelines are fixed numbers for now.
-- A display with only some of the services connected shows sample data on the other tiles; clear
-  "not set up" states are still to come.
+- The dashboard has tiles for audience numbers and for the status of your own services that have
+  nothing to connect to yet. They are left out of the standard layout.
 
 ## What you need
 
@@ -83,6 +83,25 @@ next to the code, which is never committed:
 
 Without that folder the build uses the examples, and that is what the pictures above show.
 
+## Connecting your services
+
+Clock, weather and markets work as soon as the display is on Wi-Fi. Everything else waits for you:
+a tile whose source is not connected says so and names the command that connects it.
+
+![A fresh install](docs/not-set-up.png)
+
+| Source | Command | What it asks for |
+|---|---|---|
+| Calendar | `./deskos calendar` | your calendar's private link (read-only) |
+| Tasks | `./deskos slack` | a Slack token and the link to the canvas with your task list |
+| Sales pipeline | `./deskos hubspot` | a read-only HubSpot key; pipelines and stages are named in `owner/config.txt` |
+| Portfolio | `owner/portfolio.txt`, then `./deskos deploy` | your holdings, in a file |
+| Personal calendar | `./deskos personal-calendar` | a second private link |
+
+Settings, Data on the display shows the state of each source. The switch "Show sample data" there
+fills unconnected tiles with made-up figures marked SAMPLE, which is how the pictures at the top
+were made.
+
 ![Appearance settings](docs/appearance.png)
 
 ## How it stays private and safe
@@ -109,8 +128,9 @@ cd tools/preview && make PUBLIC=1
 ./build/preview-public <an empty folder>
 ```
 
-`make` without `PUBLIC=1` builds with your `owner` folder. `DESKOS_FAKE_TIME=<unix seconds>` stops
-the clock, so two runs produce identical pictures that can be compared file by file.
+`make` without `PUBLIC=1` builds with your `owner` folder. `DESKOS_DEMO=1` fills every tile with
+sample data. `DESKOS_FAKE_TIME=<unix seconds>` stops the clock, so two runs produce identical
+pictures that can be compared file by file.
 
 ## Layout
 

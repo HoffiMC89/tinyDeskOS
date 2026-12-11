@@ -126,7 +126,7 @@ CONFIG = FW / "config"          # generated headers: the active one, and public/
 
 def read_config(path):
     """One display's built-in values from a config file (see config.example.txt)."""
-    c = {"places": [], "areas": [], "markets": [], "pipes": [], "colours": {}, "name": "Indigo", "radius": 20, "views": ("Work", "Sam"), "delivery": "Delivery"}
+    c = {"places": [], "areas": [], "markets": [], "pipes": [], "colours": {}, "name": "Indigo", "radius": 20, "views": ("Work", "Sam"), "delivery": "Delivery", "sample": False, "sourceless": False}
     for n, raw in enumerate(Path(path).read_text().splitlines(), 1):
         line = raw.split("#")[0].strip()
         if not line:
@@ -150,6 +150,8 @@ def read_config(path):
                 c["radius"] = int(rest)
             elif key == "theme_colour":
                 c["colours"][f[0]] = (int(f[1], 16), int(f[2], 16))
+            elif key in ("sample_data", "tiles_without_source") and rest.strip() in ("on", "off"):
+                c["sample" if key == "sample_data" else "sourceless"] = rest.strip() == "on"
             elif key == "delivery_name":
                 c["delivery"] = rest.strip()
             elif key == "preview_views":
@@ -190,6 +192,7 @@ def _config_header(c, public):
            f"#define OWN_LOOK_NAME {q(c['name'])}", f"#define OWN_LOOK_RADIUS {c['radius']}",
            "#define OWN_LOOK_LIGHT { " + ", ".join(f"0x{c['colours'][t][0]:06X}" for t in tokens) + " }",
            "#define OWN_LOOK_DARK { " + ", ".join(f"0x{c['colours'][t][1]:06X}" for t in tokens) + " }",
+           f"#define OWN_DEMO_DEFAULT {1 if c['sample'] else 0}", f"#define OWN_SOURCELESS_TILES {1 if c['sourceless'] else 0}",
            f"#define OWN_DELIVERY_NAME {q(c['delivery'])}",
            f"#define OWN_PREVIEW_WORK {q(c['views'][0])}", f"#define OWN_PREVIEW_ME {q(c['views'][1])}", ""]
     return "\n".join(out)

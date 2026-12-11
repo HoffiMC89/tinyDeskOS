@@ -46,7 +46,11 @@ static int s_n;
 // The personal view (the right side of the switch in the top bar): a fixed arrangement, never saved.
 static const slot_t PERSONAL[] = {
     // Rows here are half as tall as on the work dashboard (12 instead of 6), so tiles can be sized more finely.
+#if OWN_SOURCELESS_TILES
     { W_CLOCK, 0, 0, 4, 4 }, { W_LINKEDIN, 0, 4, 4, 3 }, { W_PCAL, 0, 7, 4, 5 },
+#else
+    { W_CLOCK, 0, 0, 4, 4 }, { W_PCAL, 0, 4, 4, 8 },
+#endif
     { W_PFBIG, 4, 0, 4, 12 } };
 #define ROWS_PERSONAL 12
 static int s_view;              // 0 = work, 1 = personal; always work after a restart
@@ -59,9 +63,15 @@ static lv_obj_t *s_clock_lbl, *s_clock_day, *s_clock_greet, *s_meeting_until, *s
 
 static void layout_default(void)
 {
+#if OWN_SOURCELESS_TILES
     const slot_t def[] = {
         { W_CLOCK, 0, 0, 4, 2 }, { W_MEETING, 0, 2, 4, 3 }, { W_NUMBERS, 0, 5, 4, 1 },
         { W_TASKS, 4, 0, 4, 5 }, { W_BIZ, 4, 5, 4, 1 } };
+#else       // without the tiles that have no source yet: the meetings take the row of numbers
+    const slot_t def[] = {
+        { W_CLOCK, 0, 0, 4, 2 }, { W_MEETING, 0, 2, 4, 4 },
+        { W_TASKS, 4, 0, 4, 5 }, { W_BIZ, 4, 5, 4, 1 } };
+#endif
     memcpy(s_slots, def, sizeof(def));
     s_n = sizeof(def) / sizeof(def[0]);
 }
@@ -1049,11 +1059,13 @@ static int stale_after(int id)
 // The tile's top-right corner, above its content: "updated 12:41" while the data is fresh, a warm
 // "3 h old" once its source has stopped answering, "SAMPLE" for made-up figures. Returns true when
 // the data is a day old or more, so the caller can dim the tile.
+static bool tile_says_not_set_up(int id);
 static bool stamp(lv_obj_t *card, int id)
 {
     time_t t = tile_updated(id), now = time(NULL);
     long age = t ? (long)(now - t) / 60 : 0;
     lv_obj_t *l;
+    if (!t && tile_says_not_set_up(id)) return false;                       // the tile says so itself
     if (!t) {
         l = ui_badge(card, "SAMPLE", T_MUTED, T_PANEL_HI);
         lv_obj_add_flag(l, LV_OBJ_FLAG_IGNORE_LAYOUT);
@@ -1079,8 +1091,166 @@ static bool stamp(lv_obj_t *card, int id)
     return false;
 }
 
+// ---------------------------------------------------------------- a tile without a connection
+//
+// With "Show sample data" off (setting "demo"), a tile whose source is not connected says what would
+// be there and how to connect it, instead of made-up figures.
+typedef enum { SRC_NONE, SRC_CAL, SRC_TASKS, SRC_HS, SRC_PF, SRC_PCAL, SRC_NOTHING } src_t;
+static const struct { const char *icon; chip_tone_t tone; const char *name, *what, *how; } SRC[] = {
+    [SRC_CAL]     = { IC_CALENDAR,      CHIP_BLUE,   "Calendar",          "Your next meetings show here.",              "./deskos calendar" },
+    [SRC_TASKS]   = { IC_LIST,          CHIP_WARM,   "Tasks",             "Your task list from Slack shows here.",      "./deskos slack" },
+    [SRC_HS]      = { IC_SQUARE_KANBAN, CHIP_VIOLET, "Sales pipeline",    "Your HubSpot deals by stage show here.",     "./deskos hubspot" },
+    [SRC_PF]      = { IC_CHART_LINE,    CHIP_GOOD,   "Portfolio",         "The value of your holdings shows here.",     "owner/portfolio.txt" },
+    [SRC_PCAL]    = { IC_CALENDAR,      CHIP_BLUE,   "Personal calendar", "Your private appointments show here.",       "./deskos personal-calendar" },
+    [SRC_NOTHING] = { IC_ACTIVITY,      CHIP_VIOLET, NULL,                "Nothing can be connected to this tile yet.", NULL },
+};
+
+static src_t tile_source(int id)
+{
+    switch (id) {
+    case W_MEETING: case W_AGENDA: case W_UPNEXT: return SRC_CAL;
+    case W_TASKS: return SRC_TASKS;
+    case W_PIPELINE: case W_WON: case W_BIZ: return SRC_HS;
+    case W_PORTFOLIO: case W_PFBIG: return SRC_PF;
+    case W_PCAL: return SRC_PCAL;
+    case W_CLAUDE: case W_BOTS: case W_STATUS: case W_SOCIAL: case W_MISSION: case W_NUMBERS: case W_LINKEDIN: return SRC_NOTHING;
+    default: return SRC_NONE;       // clock, weather, markets need no connection
+    }
+}
+
+// Whether the owner has handed this source its key or link (it may still be waiting for its first answer).
+bool dash_source_connected(int src)
+{
+    char a[8], b[8];
+    switch (src) {
+    case SRC_CAL:   settings_get_str("cal_url", a, sizeof(a), ""); settings_get_str("g_refresh", b, sizeof(b), ""); return a[0] || b[0];
+    case SRC_TASKS: settings_get_str("tk_token", a, sizeof(a), ""); settings_get_str("tk_canvas", b, sizeof(b), ""); return a[0] && b[0];
+    case SRC_HS:    settings_get_str("hs_token", a, sizeof(a), ""); return a[0] != 0;
+    case SRC_PF:    return data_get()->pf_live;
+    case SRC_PCAL:  settings_get_str("cal2_url", a, sizeof(a), ""); return a[0] != 0;
+    default:        return false;
+    }
+}
+
+bool dash_demo(void) { return settings_get_int("demo", OWN_DEMO_DEFAULT) != 0; }
+
+static int s_tile_rows = 2, s_tile_cols = 4;       // the size of the tile being built, in grid cells
+
+static void w_setup(lv_obj_t *c, int id, src_t src)
+{
+    bool waiting = src != SRC_NOTHING && dash_source_connected(src);
+    const char *name = SRC[src].name ? SRC[src].name : CATALOG[id].name;
+    char title[64];
+    snprintf(title, sizeof(title), waiting ? "%s is connected" : src == SRC_NOTHING ? "%s" : "%s is not set up", name);
+    const char *what = waiting ? "Waiting for the first answer. This can take a minute." : SRC[src].what;
+    bool small = s_tile_rows < 2, narrow = s_tile_cols < 4;
+    lv_obj_set_flex_flow(c, small ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(c, small ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(c, 14, 0);
+    lv_obj_set_style_pad_row(c, small ? 2 : 8, 0);
+    ui_chip(c, SRC[src].icon, SRC[src].tone, small ? 40 : 52);
+    lv_obj_t *t = ui_box(c, LV_FLEX_FLOW_COLUMN, small ? 2 : 6);
+    if (small) lv_obj_set_flex_grow(t, 1); else lv_obj_set_width(t, lv_pct(100));
+    lv_obj_t *h = ui_wrap(t, small || narrow ? &font_bold_20 : &font_bold_24, T_INK, title);
+    lv_obj_set_width(h, lv_pct(100));
+    if (!small) lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
+    if (!small || !narrow) {
+        lv_obj_t *w = ui_wrap(t, &font_text_16, T_MUTED, what);
+        lv_obj_set_width(w, lv_pct(100));
+        if (!small) lv_obj_set_style_text_align(w, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    if (!waiting && SRC[src].how) {
+        lv_obj_t *row = ui_box(t, LV_FLEX_FLOW_ROW_WRAP, 8);
+        lv_obj_set_width(row, lv_pct(100));
+        lv_obj_set_flex_align(row, small ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        if (!small) lv_obj_set_style_margin_top(row, 6, 0);
+        ui_text(row, &font_mono_13, T_FAINT, "ON YOUR MAC");
+        ui_badge(row, SRC[src].how, T_INK, T_PANEL_HI);
+    } else if (src == SRC_NOTHING && !small) {
+        lv_obj_t *r = ui_text(t, &font_mono_13, T_FAINT, "REMOVE IT WITH A LONG PRESS, EDIT");
+        lv_obj_set_width(r, lv_pct(100));
+        lv_obj_set_style_text_align(r, LV_TEXT_ALIGN_CENTER, 0);
+    }
+}
+
+// A whole page for a source that is not connected: the same message with the steps spelled out.
+// NULL when the page has data to show (or sample data is wanted).
+lv_obj_t *dash_setup_page(int screen)
+{
+    static const struct { int screen; src_t src; const char *title, *steps[3]; } P[] = {
+        { UI_SCR_CALENDAR, SRC_CAL, "Calendar", {
+            "Connect the display to your Mac by USB and run the command below in the tinyDeskOS folder.",
+            "It asks for your calendar's private link. The link only allows reading.",
+            "The link is handed to the display and kept there. It is not saved on your Mac." } },
+        { UI_SCR_TASKS, SRC_TASKS, "Tasks", {
+            "Connect the display to your Mac by USB and run the command below in the tinyDeskOS folder.",
+            "It asks for a Slack token and the link to the canvas that holds your task list.",
+            "Both are handed to the display and kept there. They are not saved on your Mac." } },
+        { UI_SCR_PIPELINE, SRC_HS, "Sales pipeline", {
+            "Name your pipelines and their stages in owner/config.txt, then install the update.",
+            "Connect the display by USB and run the command below. It asks for a read-only HubSpot key.",
+            "The key is handed to the display and kept there. It is not saved on your Mac." } },
+        { UI_SCR_PORTFOLIO, SRC_PF, "Portfolio", {
+            "Copy portfolio.example.txt to the file named below and enter your holdings.",
+            "Run ./deskos deploy to send them to the display with the next update.",
+            "Share counts stay on the display. Only the ticker symbols are sent out, to fetch prices." } },
+        { UI_SCR_STATUS, SRC_NOTHING, "Status", {
+            "This page will show whether your own services are up.", "There is nothing to connect it to yet.", "" } },
+    };
+    const dash_data_t *d = data_get();
+    if (dash_demo()) return NULL;
+    for (int i = 0; i < (int)(sizeof(P) / sizeof(P[0])); i++) {
+        if (P[i].screen != screen) continue;
+        bool live = P[i].src == SRC_CAL ? d->cal_live : P[i].src == SRC_TASKS ? d->tasks_live : P[i].src == SRC_HS ? d->hs_live :
+                    P[i].src == SRC_PF ? d->pf_live : d->svc_live;
+        if (live) return NULL;
+        src_t src = P[i].src;
+        bool waiting = src != SRC_NOTHING && dash_source_connected(src);
+        lv_obj_t *body, *scr = ui_screen_new(P[i].title, waiting ? "Connected, waiting for the first answer" : src == SRC_NOTHING ? "Nothing to connect yet" : "Not set up", &body);
+        lv_obj_t *c = ui_card(body);
+        lv_obj_set_size(c, lv_pct(100), lv_pct(100));
+        lv_obj_set_style_pad_all(c, 40, 0);
+        lv_obj_set_style_pad_row(c, 14, 0);
+        lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        ui_chip(c, SRC[src].icon, SRC[src].tone, 64);
+        char title[64];
+        snprintf(title, sizeof(title), waiting ? "%s is connected" : src == SRC_NOTHING ? "%s has no source yet" : "%s is not set up", P[i].title);
+        ui_text(c, &font_title_32, T_INK, title);
+        if (waiting) {
+            ui_wrap(c, &font_text_20, T_MUTED, "The display has what it needs and is asking for the first time. This can take a minute. If nothing arrives, check Settings, Data.");
+            return scr;
+        }
+        for (int k = 0; k < 3 && P[i].steps[k][0]; k++) {
+            lv_obj_t *r = ui_box(c, LV_FLEX_FLOW_ROW, 14);
+            lv_obj_set_width(r, lv_pct(100));
+            if (src != SRC_NOTHING) { char n[4]; snprintf(n, sizeof(n), "%d", k + 1); ui_badge(r, n, T_BRAND, T_BRAND_SOFT); }
+            lv_obj_t *w = ui_wrap(r, &font_text_20, k == 2 ? T_MUTED : T_INK, P[i].steps[k]);
+            lv_obj_set_flex_grow(w, 1);
+        }
+        if (SRC[src].how) {
+            lv_obj_t *row = ui_box(c, LV_FLEX_FLOW_ROW, 12);
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_style_margin_top(row, 10, 0);
+            ui_text(row, &font_mono_16, T_FAINT, "ON YOUR MAC");
+            lv_obj_t *b = ui_box(row, LV_FLEX_FLOW_ROW, 0);
+            lv_obj_set_style_bg_color(b, T_PANEL_HI, 0);
+            lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+            lv_obj_set_style_radius(b, 10, 0);
+            lv_obj_set_style_pad_hor(b, 16, 0);
+            lv_obj_set_style_pad_ver(b, 10, 0);
+            ui_text(b, &font_mono_16, T_INK, SRC[src].how);
+        }
+        return scr;
+    }
+    return NULL;
+}
+
+static bool tile_says_not_set_up(int id) { return tile_source(id) != SRC_NONE && !dash_demo() && !tile_updated(id); }
+
 static void build_widget(lv_obj_t *c, int id)
 {
+    src_t src = tile_source(id);
+    if (src != SRC_NONE && !dash_demo() && !tile_updated(id)) { w_setup(c, id, src); return; }
     switch (id) {
     case W_CLOCK: w_clock(c); break;
     case W_MEETING: w_meeting(c); break;
@@ -1184,6 +1354,7 @@ static void edit_picker(lv_obj_t *scr)
     int shown = 0;
     for (int id = 0; id < W_PFBIG; id++) {            // the personal view's own tiles are not offered
         if (has_widget(id)) continue;
+        if (!OWN_SOURCELESS_TILES && tile_source(id) == SRC_NOTHING) continue;
         lv_obj_t *c = ui_card(row);
         lv_obj_set_size(c, 260, 120);
         lv_obj_set_style_pad_all(c, 18, 0);
@@ -1238,6 +1409,7 @@ lv_obj_t *dash_build(bool edit)
             ui_wrap(c, &font_bold_20, T_INK, CATALOG[sl[i].id].name);
             if (sl[i].h > 1) ui_wrap(c, &font_text_16, T_MUTED, CATALOG[sl[i].id].desc);
         } else {
+            s_tile_rows = sl[i].h; s_tile_cols = sl[i].w;
             build_widget(c, sl[i].id);
             if (sl[i].id != W_BACK && stamp(c, sl[i].id)) {
                 // a day without an answer: the figures are history, so they step back (the tag stays readable)

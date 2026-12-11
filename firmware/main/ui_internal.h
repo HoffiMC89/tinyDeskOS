@@ -72,3 +72,9 @@ int ui_unread_count(void);
 // Meetings that run at the same time (blocks with nobody else invited never count). See ui_screens.c.
 int ui_meeting_clash(const meeting_t *c, int n, int i, int *with, int *mins);
 void ui_meeting_clash_text(char *out, size_t len, const meeting_t *m, const meeting_t *o, int mins, int count);
+
+// Sources a tile can be connected to, in the order of ui_dash.c's src_t (1 calendar, 2 tasks,
+// 3 pipeline, 4 portfolio, 5 personal calendar), and whether sample data may stand in for them.
+bool dash_source_connected(int src);
+bool dash_demo(void);
+lv_obj_t *dash_setup_page(int screen);   // the page shown in place of a screen whose source is not connected, or NULL

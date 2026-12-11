@@ -5,8 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#define WHATS_NEW_FOR "0.9.7"
-#define WHATS_NEW     "\xC2\xB7 Tidied up inside: nothing you can see has changed"
+#define WHATS_NEW_FOR "0.9.8"
+#define WHATS_NEW     "\xC2\xB7 Settings, Data has a new switch, Show sample data, and a line for Tasks"
 
 // The note's text for the running `version`. Notes written for another version are left out.
 static inline void whats_new_text(char *out, size_t len, const char *version)

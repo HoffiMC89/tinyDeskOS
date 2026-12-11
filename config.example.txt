@@ -39,6 +39,14 @@ stage Proposal | partners-proposal
 stage Contract | partners-contract
 stage Won | partners-won
 
+# A tile whose source is not connected either says how to connect it (off) or shows made-up
+# figures marked SAMPLE (on). This is the starting value; the display has a switch under Settings, Data.
+sample_data off
+
+# Some tiles have nothing to connect to yet (audience numbers, status of your own services).
+# off leaves them out of the standard layout and the list of tiles to add.
+tiles_without_source off
+
 # The name on the "jobs on time" tile (up to 20 characters)
 delivery_name Delivery
 

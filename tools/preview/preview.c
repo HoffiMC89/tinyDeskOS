@@ -99,7 +99,8 @@ size_t netlog_snapshot(netlog_entry_t *out, size_t max)
 }
 
 static const char *s_pv_brand, *s_pv_work = OWN_PREVIEW_WORK, *s_pv_me = OWN_PREVIEW_ME;   // from the config file
-static int s_pv_look, s_pv_logo;
+static int s_pv_look, s_pv_logo, s_pv_demo = OWN_DEMO_DEFAULT;
+static const char *s_pv_keys = "";   // settings that count as present, e.g. "cal_url hs_token"
 // DESKOS_LOOK_FILE: the lines `./deskos look` would send, to try names and an own logo without a display.
 static struct { char key[16]; char *val; } s_lookfile[12];
 static int s_lookfile_n;
@@ -124,6 +125,7 @@ esp_err_t settings_get_str(const char *k, char *out, size_t len, const char *def
 {
     if (s_layout && strcmp(k, "layout4") == 0) { snprintf(out, len, "%s", s_layout); return ESP_OK; }
     for (int i = 0; i < s_lookfile_n; i++) if (strcmp(k, s_lookfile[i].key) == 0) { snprintf(out, len, "%s", s_lookfile[i].val); return ESP_OK; }
+    if (k[0] && strstr(s_pv_keys, k)) { snprintf(out, len, "x"); return ESP_OK; }
     if (strcmp(k, "brand") == 0 && s_pv_brand) { snprintf(out, len, "%s", s_pv_brand); return ESP_OK; }
     if (strcmp(k, "name_work") == 0) { snprintf(out, len, "%s", s_pv_work); return ESP_OK; }
     if (strcmp(k, "name_me") == 0) { snprintf(out, len, "%s", s_pv_me); return ESP_OK; }
@@ -134,6 +136,7 @@ static int s_theme, s_hs_pipe, s_pv_area;
 int settings_get_int(const char *k, int def)
 {
     for (int i = 0; i < s_lookfile_n; i++) if (strcmp(k, s_lookfile[i].key) == 0) return atoi(s_lookfile[i].val);
+    if (strcmp(k, "demo") == 0) return s_pv_demo;
     if (strcmp(k, "look") == 0) return s_pv_look;
     if (strcmp(k, "logo") == 0) return s_pv_logo;
     if (strcmp(k, "hs_pipe") == 0) return s_hs_pipe;
@@ -400,6 +403,7 @@ int main(int argc, char **argv)
         lv_display_set_buffers(d, malloc(bytes), NULL, bytes, LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(d, flush_cb);
 
+    if (getenv("DESKOS_DEMO")) s_pv_demo = atoi(getenv("DESKOS_DEMO"));   // 1: sample data on every tile, 0: "not set up"
     lookfile_load();
     ui_start(d);
     load_live_weather(out);
@@ -549,6 +553,29 @@ int main(int argc, char **argv)
             preview_name_edit("brand"); SHOT("t7b-change-name-ocean-light", 500); ui_wifi_close(); }
           s_pv_look = 5; s_pv_brand = brand[5]; s_theme = 2; ui_show(UI_SCR_DASH, false); ui_look_apply();
           preview_settings_tab(1); ui_show(UI_SCR_SETTINGS, false); SHOT("t7-appearance-mono-dark", 500);
+          return 0;
+      }
+      if (getenv("DESKOS_ONLY_SETUP")) {   // tiles without a connection, with "Show sample data" off
+          extern void preview_settings_tab(int tab); extern void dash_view_set(int v);
+          s_pv_demo = 0; s_pv_logo = 1; s_pv_brand = "tinyDeskOS"; data_mut()->cal_live = false;
+          s_theme = 1; ui_show(UI_SCR_DASH, false); SHOT("s1-fresh-install-light", 700);
+          s_theme = 2; ui_show(UI_SCR_DASH, false); SHOT("s2-fresh-install-dark", 700);
+          s_theme = 1; dash_view_set(1); ui_show(UI_SCR_DASH, false); SHOT("s3-personal-view-fresh", 700); dash_view_set(0);
+          preview_settings_tab(5); ui_show(UI_SCR_SETTINGS, false); SHOT("s4-settings-data-fresh", 600);
+          ui_show(UI_SCR_CALENDAR, false); SHOT("p1-calendar-page-not-set-up", 500);
+          ui_show(UI_SCR_TASKS, false); SHOT("p2-tasks-page-not-set-up", 500);
+          ui_show(UI_SCR_PIPELINE, false); SHOT("p3-pipeline-page-not-set-up", 500);
+          ui_show(UI_SCR_PORTFOLIO, false); SHOT("p4-portfolio-page-not-set-up", 500);
+          s_theme = 2; ui_show(UI_SCR_CALENDAR, false); SHOT("p5-calendar-page-not-set-up-dark", 500); s_theme = 1;
+          ui_show(UI_SCR_EDIT, false); SHOT("s3b-edit-dashboard-fresh", 600);
+          s_pv_keys = "cal_url"; ui_show(UI_SCR_CALENDAR, false); SHOT("p6-calendar-page-waiting", 500);
+          ui_show(UI_SCR_DASH, false); SHOT("s5-calendar-connected-waiting", 700);
+          data_mut()->cal_live = true; data_mut()->t_cal = time(NULL) - 120;
+          ui_show(UI_SCR_DASH, false); SHOT("s6-calendar-working-rest-not-set-up", 700);
+          s_pv_keys = "cal_url tk_token tk_canvas"; data_mut()->tasks_live = true; data_mut()->t_tasks = time(NULL) - 60;
+          ui_show(UI_SCR_DASH, false); SHOT("s7-calendar-and-tasks-working", 700);
+          preview_settings_tab(5); ui_show(UI_SCR_SETTINGS, false); SHOT("s8-settings-data-partly", 600);
+          s_pv_demo = 1; ui_show(UI_SCR_DASH, false); SHOT("s9-same-with-sample-data-on", 700);
           return 0;
       }
       if (getenv("DESKOS_ONLY_TASKS")) {

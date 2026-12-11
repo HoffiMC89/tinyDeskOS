@@ -1,4 +1,5 @@
 // Detail screens opened from widgets, plus settings and the notification centre.
+#include "owner_config.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -1452,7 +1453,7 @@ static void set_calendar(lv_obj_t *c)
 }
 
 // Data: when each source last delivered, and a button to fetch everything again now.
-static lv_obj_t *s_data_lbl[5], *s_refresh_lbl;
+static lv_obj_t *s_data_lbl[6], *s_refresh_lbl;
 static time_t s_refresh_at;
 
 static void on_refresh_all(lv_event_t *e)
@@ -1475,13 +1476,14 @@ static void data_age(char *out, size_t len, time_t t, const char *every)
 
 static void set_data(lv_obj_t *c)
 {
-    static const char *name[5] = { "Calendar", "Pipeline", "Portfolio", "Markets", "Weather" };
+    static const char *name[6] = { "Calendar", "Tasks", "Pipeline", "Portfolio", "Markets", "Weather" };
     lv_obj_t *top = setting_row(c, "Refresh everything now", "Fetches calendar, pipeline, portfolio, markets and weather again");
     ui_track(&s_refresh_lbl, lv_obj_get_child(lv_obj_get_child(top, 0), 1));
     lv_obj_t *b = ui_pill_button(top, "Refresh now", true);
     lv_obj_set_style_pad_ver(b, 10, 0);
     ui_tappable(b, on_refresh_all, NULL);
-    for (int i = 0; i < 5; i++) {
+    toggle(setting_row(c, "Show sample data", "On: tiles without a connection show made-up figures marked SAMPLE. Off: they say how to connect"), "demo", OWN_DEMO_DEFAULT);
+    for (int i = 0; i < 6; i++) {
         lv_obj_t *r = setting_row(c, name[i], " ");
         ui_track(&s_data_lbl[i], lv_obj_get_child(lv_obj_get_child(r, 0), 1));
     }
@@ -1956,11 +1958,13 @@ void settings_tick(void)
     }
     if (s_data_lbl[0]) {
         const dash_data_t *d = data_get();
-        const time_t when[5] = { d->cal_live ? d->t_cal : 0, d->hs_live ? d->t_hs : 0, d->pf_live ? d->pf_t1 : 0, d->t_mkt, d->t_wx };
-        static const char *every[5] = { "every 10 min", "every 10 min", "every 10-20 min", "every 5-30 min", "every 10 min" };
-        for (int i = 0; i < 5; i++) {
+        const time_t when[6] = { d->cal_live ? d->t_cal : 0, d->tasks_live ? d->t_tasks : 0, d->hs_live ? d->t_hs : 0, d->pf_live ? d->pf_t1 : 0, d->t_mkt, d->t_wx };
+        static const char *every[6] = { "every 10 min", "every 5 min", "every 10 min", "every 10-20 min", "every 5-30 min", "every 10 min" };
+        static const char *how[4] = { "./deskos calendar", "./deskos slack", "./deskos hubspot", "owner/portfolio.txt, then ./deskos deploy" };
+        for (int i = 0; i < 6; i++) {
             char t[96];
-            data_age(t, sizeof(t), when[i], every[i]);
+            if (i < 4 && !when[i] && !dash_source_connected(i + 1)) snprintf(t, sizeof(t), "Not set up \xC2\xB7 on your Mac: %s", how[i]);
+            else data_age(t, sizeof(t), when[i], every[i]);
             if (s_data_lbl[i] && strcmp(lv_label_get_text(s_data_lbl[i]), t) != 0) lv_label_set_text(s_data_lbl[i], t);
         }
         if (s_refresh_lbl) {

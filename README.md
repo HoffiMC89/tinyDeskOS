@@ -147,7 +147,7 @@ pictures that can be compared file by file.
 - `firmware/assets/`: the open fonts, icons, logo and map data the public build is made from.
 - `tools/`: the `deskos` tool, the asset generators, the preview and the commit check.
 - `coprocessor/`: the firmware project for the ESP32-C6 that provides Wi-Fi.
-- `stand/`: print files for a desk stand.
+- `stand/`: print files for a desk stand, with print settings and how to fit the display.
 - `docs/`: the pictures in this file and the screen overview.
 
 ## Working on the code

@@ -1,4 +1,5 @@
 // Detail screens opened from widgets, plus settings and the notification centre.
+#include "demo.h"
 #include "owner_config.h"
 #include "project.h"
 #include <stdio.h>
@@ -810,7 +811,7 @@ lv_obj_t *wxmap_build(void)
             lv_obj_align(l, LV_ALIGN_CENTER, 0, -d / 2 + 10);
         }
     }
-    for (int i = 0; i < MAP_LINE_N[s_place]; i++) {
+    for (int i = 0; i < MAP_LINE_N[s_place] && !demo_on(); i++) {      // the outline would give the real place away
         const map_line_t *ml = &MAP_LINES[s_place][i];
         lv_obj_t *ln = lv_line_create(map);
         lv_line_set_points(ln, ml->pts, ml->n);
@@ -1044,7 +1045,7 @@ lv_obj_t *status_build(void)
 {
     const dash_data_t *d = data_get();
     lv_obj_t *body;
-    lv_obj_t *scr = ui_screen_new("Status", "Claude and your bots · sample data", &body);
+    lv_obj_t *scr = ui_screen_new("Status", demo_on() ? "Claude and your bots" : "Claude and your bots · sample data", &body);
     lv_obj_t *col = scroll_col(body);
     service_card(col, &d->claude, true);
     ui_eyebrow(col, T_FAINT, "Bots");
@@ -1282,7 +1283,7 @@ static void on_name_edit(lv_event_t *e);
 static void name_row(lv_obj_t *c, const char *title, const char *desc, const char *key, const char *def)
 {
     char v[24];
-    settings_get_str(key, v, sizeof(v), def);
+    demo_str(key, v, sizeof(v), def);
     lv_obj_t *r = setting_row(c, title, desc);
     ui_text(r, &font_text_18, T_INK, v);
     lv_obj_t *b = ui_pill_button(r, "Change", false);
@@ -1335,7 +1336,7 @@ static void set_look(lv_obj_t *c)
     lv_obj_t *lrow = setting_row(c, "Top left corner", ui_logo_is_own() ? "Showing your own logo, sent from the Mac" : "Your own logo is sent from the Mac: see appearance.txt there");
     lv_obj_t *seg = ui_box(lrow, LV_FLEX_FLOW_ROW, 6);
     const char *ln[] = { "Logo", "Name", "Nothing" };
-    int lk = settings_get_int("logo", UI_LOGO_DEFAULT);
+    int lk = demo_int("logo", UI_LOGO_DEFAULT);
     for (int i = 0; i < 3; i++) {
         lv_obj_t *p = ui_pill_button(seg, ln[i], false);
         lv_obj_set_style_pad_hor(p, 18, 0);
@@ -1354,10 +1355,12 @@ static void set_about(lv_obj_t *c)
     char line[160];
     lv_obj_set_style_pad_row(c, 14, 0);
     lv_obj_t *head = row_box(c, 16);
-    lv_obj_t *mark = lv_image_create(head);
-    lv_image_set_src(mark, ui_logo());
-    lv_obj_set_style_image_recolor(mark, T_INK, 0);
-    lv_obj_set_style_image_recolor_opa(mark, LV_OPA_COVER, 0);
+    if (!demo_on()) {
+        lv_obj_t *mark = lv_image_create(head);
+        lv_image_set_src(mark, ui_logo());
+        lv_obj_set_style_image_recolor(mark, T_INK, 0);
+        lv_obj_set_style_image_recolor_opa(mark, LV_OPA_COVER, 0);
+    }
     lv_obj_t *t = ui_box(head, LV_FLEX_FLOW_COLUMN, 0);
     lv_obj_set_flex_grow(t, 1);
     snprintf(line, sizeof(line), PROJECT_NAME " %s", esp_app_get_description()->version);
@@ -1380,7 +1383,7 @@ static void set_about(lv_obj_t *c)
     lv_obj_set_width(w, lv_pct(100));
 
     ui_eyebrow(c, T_BRAND, "This display");
-    w = ui_wrap(c, &font_text_16, T_MUTED, OWN_IS_PUBLIC ? "Built with the standard configuration." : "Built with its owner's own configuration, which is not part of the published source.");
+    w = ui_wrap(c, &font_text_16, T_MUTED, OWN_IS_PUBLIC || demo_on() ? "Built with the standard configuration." : "Built with its owner's own configuration, which is not part of the published source.");
     lv_obj_set_width(w, lv_pct(100));
 
     ui_eyebrow(c, T_BRAND, "Built on");
@@ -1607,8 +1610,18 @@ static void set_device(lv_obj_t *c)
     ui_tappable(test, open_camera, NULL);
 }
 
+static void on_demo(lv_event_t *e) { demo_set(lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED)); }
+
 static void set_privacy(lv_obj_t *c)
 {
+    lv_obj_t *dr = setting_row(c, "Demo mode", "Every screen shows made-up data and neutral names, for filming or showing the display. Your own data keeps updating unseen. A restart ends it");
+    lv_obj_t *sw = lv_switch_create(dr);
+    lv_obj_set_size(sw, 56, 32);
+    lv_obj_set_style_bg_color(sw, T_LINE, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sw, T_BRAND_DEEP, LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, lv_color_white(), LV_PART_KNOB);
+    if (demo_on()) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_add_event_cb(sw, on_demo, LV_EVENT_VALUE_CHANGED, NULL);
     bool lock = settings_get_int("lock_on", 1), autob = settings_get_int("auto_bri", 1);
     lv_obj_t *cam = row_box(c, 10);
     ui_dot(cam, lock || autob ? T_WARN : T_GOOD, 10);
@@ -1855,6 +1868,7 @@ static void set_wifi(lv_obj_t *c)
     char now[33], ip[20], d[96];
     net_wifi_name(now, sizeof(now));
     net_ip_string(ip, sizeof(ip));
+    if (demo_on()) { if (now[0]) strlcpy(now, DEMO_WIFI, sizeof(now)); strlcpy(ip, DEMO_IP, sizeof(ip)); }   // no network name or address in demo mode
     if (now[0] && net_is_connected()) snprintf(d, sizeof(d), "%s \xC2\xB7 signal %d dBm \xC2\xB7 %s", now, net_rssi(), ip);
     else if (now[0]) snprintf(d, sizeof(d), "%s \xC2\xB7 not connected right now", now);
     else snprintf(d, sizeof(d), "No network chosen yet");
@@ -1868,7 +1882,7 @@ static void set_wifi(lv_obj_t *c)
     ui_track(&s_wifi_status, ui_text(c, &font_text_16, jn == NET_JOIN_WRONG_PASS || jn == NET_JOIN_NOT_REACHED ? T_WARM : jn == NET_JOIN_DONE ? T_GOOD : T_MUTED, st));
 
     static net_ap_t ap[NET_AP_MAX];
-    int n = net_wifi_found(ap, NET_AP_MAX);
+    int n = demo_on() ? 0 : net_wifi_found(ap, NET_AP_MAX);          // the networks in reach are not listed in demo mode
     lv_obj_t *list = ui_box(c, LV_FLEX_FLOW_COLUMN, 6);
     lv_obj_set_width(list, lv_pct(100));
     lv_obj_set_flex_grow(list, 1);
@@ -1979,6 +1993,7 @@ void settings_tick(void)
     esp_chip_info(&chip);
     char ip[20];
     net_ip_string(ip, sizeof(ip));
+    if (demo_on()) strlcpy(ip, DEMO_IP, sizeof(ip));
     int64_t up = esp_timer_get_time() / 1000000;
     int r_n, r_avg, r_max;
     board_render_stats(&r_n, &r_avg, &r_max);
@@ -2022,7 +2037,8 @@ void settings_tick(void)
     char out[10 * 96] = "";
     for (size_t k = 0; k < n; k++) {
         char line[96];
-        snprintf(line, sizeof(line), "%s%-4.7s %.44s  x%lu", k ? "\n" : "", log[k].method, log[k].host, (unsigned long)log[k].count);
+        const char *host = demo_on() && strstr(log[k].host, ".local") ? DEMO_MAC_NAME : log[k].host;     // not the owner's computer by name
+        snprintf(line, sizeof(line), "%s%-4.7s %.44s  x%lu", k ? "\n" : "", log[k].method, host, (unsigned long)log[k].count);
         strlcat(out, line, sizeof(out));
     }
     lv_label_set_text(s_log, n ? out : "None yet");

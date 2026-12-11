@@ -1,4 +1,5 @@
 #include "focus_log.h"
+#include "demo.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,10 +48,17 @@ static void areas_load(void)
     }
 }
 
-const char *focus_area_name(int id) { return id > 0 && id <= s_areas ? s_area[id - 1] : ""; }
+// Demo mode: made-up sessions stand in for the record, and nothing is added to the real one.
+static focus_rec_t s_demo_rec[32];
+static int s_demo_n;
+static bool s_demo;
+void focus_log_demo(bool on) { if (on) s_demo_n = demo_focus_records(s_demo_rec, 32); s_demo = on; }
+
+const char *focus_area_name(int id) { return s_demo ? demo_area_name(id) : id > 0 && id <= s_areas ? s_area[id - 1] : ""; }
 
 int focus_area_id(const char *name)
 {
+    if (s_demo) return demo_area_id(name);          // the owner's list of area words is left alone
     char w[24];
     int n = 0;
     for (const char *p = name ? name : ""; *p && n < (int)sizeof(w) - 1; p++) if (*p != ',' && *p != '"' && *p != '\n' && *p != '\r') w[n++] = *p;
@@ -67,8 +75,8 @@ int focus_area_id(const char *name)
     return s_areas;
 }
 
-int focus_log_count(void) { return s_n; }
-const focus_rec_t *focus_log_at(int i) { return &s_rec[i]; }
+int focus_log_count(void) { return s_demo ? s_demo_n : s_n; }
+const focus_rec_t *focus_log_at(int i) { return s_demo ? &s_demo_rec[i] : &s_rec[i]; }
 bool focus_log_is_sample(void) { return false; }
 
 void focus_log_init(void)
@@ -119,6 +127,10 @@ static void flush(void *arg)
 // Called from the screen (its lock is held).
 void focus_log_add(time_t start, int planned, int actual, int end, int pauses, int area)
 {
+    if (s_demo) {                                   // a session run in demo mode shows up there and is not kept
+        if (s_demo_n < 32) s_demo_rec[s_demo_n++] = (focus_rec_t){ (uint32_t)start, (uint16_t)planned, (uint16_t)actual, (uint8_t)end, (uint8_t)pauses, (uint8_t)area, 0xA5 };
+        return;
+    }
     focus_rec_t r = { (uint32_t)start, (uint16_t)planned, (uint16_t)actual, (uint8_t)end, (uint8_t)pauses, (uint8_t)area, 0xA5 };
     if (s_rec) {
         if (s_n == KEEP_MAX) { memmove(s_rec, s_rec + 1, sizeof(focus_rec_t) * (KEEP_MAX - 1)); s_n--; }

@@ -1,5 +1,6 @@
 // The main dashboard: widgets on a fine 8x6 grid (landscape) that the user arranges in edit mode.
 // Sizes are in grid units: 2x1 is a compact stat tile, 4x2 a hero card.
+#include "demo.h"
 #include "owner_config.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,9 @@ static const struct { const char *name, *desc; uint8_t w, h; } CATALOG[W_COUNT] 
     [W_LINKEDIN] = { "LinkedIn, large", "Personal view only",           4, 2 },
     [W_PCAL]     = { "Personal calendar", "Personal view only",         4, 2 },
 };
+
+// A tile's name as shown: the one tile named by the owner gets a neutral name in demo mode.
+static const char *tile_name(int id) { return id == W_MISSION ? demo_delivery_name() : CATALOG[id].name; }
 
 #define COLS 8
 #define ROWS 6
@@ -570,7 +574,7 @@ static void w_mission(lv_obj_t *c)
     const dash_data_t *d = data_get();
     char v[16];
     snprintf(v, sizeof(v), "%d%%", d->mc_on_time_pct);
-    w_stat(c, IC_TARGET, CHIP_WARM, OWN_DELIVERY_NAME, v, "on time", T_MUTED, d->mc_series, T_WARM);
+    w_stat(c, IC_TARGET, CHIP_WARM, demo_delivery_name(), v, "on time", T_MUTED, d->mc_series, T_WARM);
 }
 
 static void w_won(lv_obj_t *c)
@@ -1002,7 +1006,7 @@ static void w_back(lv_obj_t *c)
     lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     ui_text(c, &font_bold_20, T_BLUE_FG, "Personal view");
     char work[20], line[96];
-    settings_get_str("name_work", work, sizeof(work), "Work");
+    demo_str("name_work", work, sizeof(work), "Work");
     snprintf(line, sizeof(line), "Back to %s after 5 min without a touch, or tap here", work);
     ui_wrap(c, &font_text_16, T_MUTED, line);
 }
@@ -1060,7 +1064,7 @@ static time_t tile_updated(int id)
     case W_PFBIG:     return d->pf_live ? d->pf_t1 : 0;
     case W_PCAL:      return d->pcal_live ? d->t_pcal : 0;
     case W_BACK:      return time(NULL);
-    default:          return 0;
+    default:          return demo_on() ? time(NULL) - 180 : 0;      // demo mode marks nothing as a sample
     }
 }
 
@@ -1143,6 +1147,7 @@ static src_t tile_source(int id)
 bool dash_source_connected(int src)
 {
     char a[8], b[8];
+    if (demo_on()) return true;                     // demo mode shows every source as connected
     switch (src) {
     case SRC_CAL:   settings_get_str("cal_url", a, sizeof(a), ""); settings_get_str("g_refresh", b, sizeof(b), ""); return a[0] || b[0];
     case SRC_TASKS: settings_get_str("tk_token", a, sizeof(a), ""); settings_get_str("tk_canvas", b, sizeof(b), ""); return a[0] && b[0];
@@ -1160,7 +1165,7 @@ static int s_tile_rows = 2, s_tile_cols = 4;       // the size of the tile being
 static void w_setup(lv_obj_t *c, int id, src_t src)
 {
     bool waiting = src != SRC_NOTHING && dash_source_connected(src);
-    const char *name = SRC[src].name ? SRC[src].name : CATALOG[id].name;
+    const char *name = SRC[src].name ? SRC[src].name : tile_name(id);
     char title[64];
     snprintf(title, sizeof(title), waiting ? "%s is connected" : src == SRC_NOTHING ? "%s" : "%s is not set up", name);
     const char *what = waiting ? "Waiting for the first answer. This can take a minute." : SRC[src].what;
@@ -1384,7 +1389,7 @@ static void edit_picker(lv_obj_t *scr)
         lv_obj_t *h = ui_box(c, LV_FLEX_FLOW_ROW, 10);
         lv_obj_set_flex_align(h, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         ui_chip(h, IC_PLUS, CHIP_VIOLET, 32);
-        ui_text(h, &font_bold_20, T_INK, CATALOG[id].name);
+        ui_text(h, &font_bold_20, T_INK, tile_name(id));
         char size[40];
         snprintf(size, sizeof(size), "%s · %dx%d", CATALOG[id].desc, CATALOG[id].w, CATALOG[id].h);
         ui_wrap(c, &font_text_16, T_MUTED, size);
@@ -1428,7 +1433,7 @@ lv_obj_t *dash_build(bool edit)
         if (edit) {
             // compact preview in edit mode: name only
             lv_obj_set_style_pad_all(c, 14, 0);
-            ui_wrap(c, &font_bold_20, T_INK, CATALOG[sl[i].id].name);
+            ui_wrap(c, &font_bold_20, T_INK, tile_name(sl[i].id));
             if (sl[i].h > 1) ui_wrap(c, &font_text_16, T_MUTED, CATALOG[sl[i].id].desc);
         } else {
             s_tile_rows = sl[i].h; s_tile_cols = sl[i].w;

@@ -1,4 +1,5 @@
 #include "meet_log.h"
+#include "demo.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,8 +32,14 @@ static meet_rec_t s_wait[8];
 static volatile int s_wait_n;
 static esp_timer_handle_t s_timer;
 
-int meet_log_count(void) { return s_n; }
-const meet_rec_t *meet_log_at(int i) { return &s_rec[i]; }
+// Demo mode: made-up answers stand in for the record, and nothing is added to the real one.
+static meet_rec_t s_demo_rec[24];
+static int s_demo_n;
+static bool s_demo;
+void meet_log_demo(bool on) { if (on) s_demo_n = demo_meet_records(s_demo_rec, 24); s_demo = on; }
+
+int meet_log_count(void) { return s_demo ? s_demo_n : s_n; }
+const meet_rec_t *meet_log_at(int i) { return s_demo ? &s_demo_rec[i] : &s_rec[i]; }
 bool meet_log_is_sample(void) { return false; }
 
 static void keep(const meet_rec_t *r)
@@ -89,6 +96,7 @@ static const char *word(int v) { return v == MEET_ACKED ? "acknowledged" : v == 
 
 void meet_log_add(const meet_rec_t *in)
 {
+    if (s_demo) { if (s_demo_n < 24) s_demo_rec[s_demo_n++] = *in; return; }    // shown in demo mode, not kept
     meet_rec_t r = *in;
     r.spare[0] = r.spare[1] = 0;
     r.mark = 0xA5;

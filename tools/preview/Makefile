@@ -16,7 +16,7 @@ ASSETS := $(filter-out $(addprefix $(FW)/main/assets/,$(notdir $(OWN))),$(wildca
 CFLAGS := -O1 -w -I$(CONF) -DLV_CONF_INCLUDE_SIMPLE -I. -Istubs -I$(LVGL) -I$(LVGL)/src -I$(FW)/main -I$(FW)/managed_components/espressif__cjson/cJSON
 LV_SRC := $(shell find $(LVGL)/src -name '*.c')
 LV_OBJ := $(patsubst $(LVGL)/src/%.c,$(BUILD)/lvgl/%.o,$(LV_SRC))
-APP    := preview.c ideas.c $(wildcard $(FW)/main/ui*.c) $(FW)/main/data.c $(FW)/main/wx_api.c $(FW)/main/mkt_api.c $(FW)/main/cal_api.c $(FW)/main/pf_api.c $(FW)/main/hs_api.c $(FW)/main/tk_api.c $(FW)/managed_components/espressif__cjson/cJSON/cJSON.c $(ASSETS)
+APP    := preview.c ideas.c $(wildcard $(FW)/main/ui*.c) $(FW)/main/data.c $(FW)/main/demo.c $(FW)/main/wx_api.c $(FW)/main/mkt_api.c $(FW)/main/cal_api.c $(FW)/main/pf_api.c $(FW)/main/hs_api.c $(FW)/main/tk_api.c $(FW)/managed_components/espressif__cjson/cJSON/cJSON.c $(ASSETS)
 
 $(BUILD)/$(OUT): $(LV_OBJ) $(APP) $(wildcard $(FW)/main/*.h) lv_conf.h $(CONF)/owner_config.h
 	$(CC) $(CFLAGS) -o $@ $(APP) $(LV_OBJ) -lm

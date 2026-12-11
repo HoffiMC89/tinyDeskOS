@@ -31,6 +31,18 @@ to create: the display talks straight to the services you connect, with your own
 The pictures show sample data. They are made by the preview tool in this repository, which draws the
 real screens on a Mac without the board.
 
+## A stand to print
+
+![The stand with the display](stand/stand_with_screen_front.png)
+
+The display comes as a bare panel. [stand/](stand/) holds a desk stand designed for it, ready for a
+3D printer: one part, no supports, no screws. The display leans back at a comfortable angle, rests
+in the stand by its own weight, and its cable leaves out of sight through the frame. Print
+settings, how to fit the display and how to change the tilt are in [stand/README.md](stand/README.md).
+
+So the whole thing is a display for 50 to 80 dollars, a few dollars of filament, and this
+software.
+
 ## Where the project stands
 
 tinyDeskOS runs every day on its author's display. It is not yet a finished product for others:
@@ -44,6 +56,7 @@ tinyDeskOS runs every day on its author's display. It is not yet a finished prod
 ## What you need
 
 - A Guition JC8012P4A1C (ESP32-P4 with an ESP32-C6 for Wi-Fi, 16 MB flash, 800 x 1280 panel).
+  It sells for roughly 50 to 80 US dollars on Alibaba and AliExpress; search for the model number.
   Other boards will not work without changes to `firmware/main/board.c`.
 - A USB-C cable for the first install. After that, updates go over Wi-Fi.
 - A Mac with Python 3 and ESP-IDF 6.1.
@@ -124,6 +137,15 @@ were made.
   it is kept; otherwise the board goes back to the previous one.
 - Settings, Privacy on the display lists every host it has contacted.
 - Nothing is burned into the chip, so the factory firmware can always be put back over USB.
+
+## Demo mode
+
+Settings, Privacy has a switch called Demo mode. While it is on, every screen shows made-up
+meetings, tasks, deals and holdings, with neutral names in place of yours, no logo, no place names
+and no network details. It is meant for filming the display or showing it to someone without
+showing your data. Your own data keeps updating behind it and is back the moment you switch it
+off, or when the display restarts. Nothing is written to your task list or your statistics while
+it is on.
 
 ## The preview tool
 

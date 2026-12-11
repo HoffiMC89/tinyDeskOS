@@ -198,6 +198,16 @@ static void settle(lv_display_t *d, int ms)
     lv_refr_now(d);
 }
 
+// DESKOS_DUMP_TEXT=1: every piece of text on the screen and the layer above it, one line each, after
+// the picture's name. Used to search what a screen shows for words that must not be there.
+static void dump_obj(const char *shot, lv_obj_t *o)
+{
+    if (lv_obj_check_type(o, &lv_label_class)) printf("TEXT\t%s\t%s\n", shot, lv_label_get_text(o));
+    if (lv_obj_check_type(o, &lv_buttonmatrix_class)) return;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) dump_obj(shot, lv_obj_get_child(o, i));
+}
+static void dump_text(const char *shot, lv_display_t *d) { dump_obj(shot, lv_screen_active()); dump_obj(shot, lv_display_get_layer_top(d)); }
+
 static void clear_top(lv_display_t *d) { lv_obj_clean(lv_display_get_layer_top(d)); }
 
 static char *slurp(const char *dir, const char *name, int place)
@@ -290,52 +300,26 @@ void audio_chime(int kind) {}
 
 // The focus record's stand-in: sample sessions for the last two weeks (none with DESKOS_FOCUS_EMPTY).
 #include "focus_log.h"
+#include "demo.h"
 static focus_rec_t s_fl[96];
 static int s_fl_n, s_fl_empty;
-static time_t fl_day(time_t t, int back) { struct tm lt; localtime_r(&t, &lt); lt.tm_mday -= back; lt.tm_hour = lt.tm_min = lt.tm_sec = 0; lt.tm_isdst = -1; return mktime(&lt); }
-static const char *FL_AREA[] = { "", "Operations", "Strategy", "Sales", "Finance", "People" };
-const char *focus_area_name(int id) { return id > 0 && id < 6 ? FL_AREA[id] : ""; }
-int focus_area_id(const char *name) { for (int i = 1; i < 6; i++) if (!strcasecmp(FL_AREA[i], name)) return i; return 0; }
+const char *focus_area_name(int id) { return demo_area_name(id); }
+int focus_area_id(const char *name) { return demo_area_id(name); }
 void focus_log_add(time_t start, int planned, int actual, int end, int pauses, int area)
 { if (s_fl_n < 96) s_fl[s_fl_n++] = (focus_rec_t){ (uint32_t)start, planned, actual, end, pauses, area, 0xA5 }; }
-void focus_log_init(void)
-{
-    static const struct { uint8_t back, h, m, planned, actual, end, pauses; } S[] = {
-        { 13, 9, 10, 50, 50, 0, 0 }, { 13, 14, 0, 25, 25, 0, 0 }, { 12, 8, 40, 90, 90, 0, 1 }, { 12, 15, 30, 25, 12, 1, 0 },
-        { 11, 9, 0, 50, 50, 0, 0 }, { 11, 11, 15, 50, 38, 2, 0 }, { 10, 10, 0, 25, 25, 0, 0 },
-        { 7, 9, 20, 50, 50, 0, 0 }, { 7, 13, 30, 50, 50, 0, 1 }, { 7, 16, 0, 25, 25, 0, 0 },
-        { 6, 8, 30, 90, 90, 0, 0 }, { 6, 14, 15, 50, 31, 1, 2 }, { 5, 9, 0, 50, 50, 0, 0 }, { 5, 10, 30, 25, 25, 0, 0 },
-        { 4, 9, 45, 90, 74, 2, 0 }, { 4, 15, 0, 50, 50, 0, 0 }, { 3, 8, 50, 50, 50, 0, 0 }, { 3, 11, 0, 25, 25, 0, 0 },
-        { 3, 14, 30, 50, 50, 0, 1 }, { 2, 10, 0, 25, 25, 0, 0 }, { 1, 9, 5, 90, 90, 0, 0 }, { 1, 13, 40, 50, 44, 1, 1 },
-        { 0, 8, 35, 50, 50, 0, 0 }, { 0, 9, 40, 25, 25, 0, 0 },
-    };
-    time_t now = time(NULL);
-    for (int i = 0; i < (int)(sizeof(S) / sizeof(S[0])); i++) {
-        time_t t = fl_day(now, S[i].back) + S[i].h * 3600 + S[i].m * 60;
-        if (t + S[i].actual * 60 < now) focus_log_add(t, S[i].planned, S[i].actual, S[i].end, S[i].pauses, "\1\2\1\0\3\1\4\2\1\5\1\0\2\3\1\1\4\2\1\3\1\2\1\4"[i]);
-    }
-}
+void focus_log_init(void) { s_fl_n = demo_focus_records(s_fl, 96); }      // the same made-up sessions demo mode shows
+void focus_log_demo(bool on) { if (on && !s_fl_n) focus_log_init(); }
 #include "meet_log.h"
 static meet_rec_t s_ml[32]; static int s_ml_n;
 void meet_log_add(const meet_rec_t *r) { if (s_ml_n < 32) s_ml[s_ml_n++] = *r; }
-void meet_log_init(void)
-{
-    static const struct { uint8_t back, h, m, head, head_s, count; int16_t cs; } S[] = {
-        { 9, 10, 0, 1, 12, 1, 34 }, { 8, 14, 30, 2, 0, 1, 20 }, { 7, 9, 0, 1, 6, 1, 41 }, { 7, 11, 0, 1, 25, 1, -35 }, { 6, 15, 0, 1, 9, 1, 12 },
-        { 5, 10, 30, 2, 0, 2, 0 }, { 4, 9, 30, 1, 14, 1, 28 }, { 3, 13, 0, 1, 7, 1, 45 }, { 2, 16, 0, 2, 0, 1, -80 }, { 1, 9, 0, 1, 18, 1, 22 },
-        { 1, 11, 30, 1, 5, 1, 38 }, { 1, 15, 0, 1, 30, 1, 9 }, { 0, 9, 30, 1, 11, 1, 31 } };
-    time_t now = time(NULL);
-    for (int i = 0; i < (int)(sizeof(S) / sizeof(S[0])); i++) {
-        meet_rec_t r = { (uint32_t)(fl_day(now, S[i].back) + S[i].h * 3600 + S[i].m * 60), S[i].cs, S[i].head, S[i].head_s, S[i].count, { 0, 0 }, 0xA5 };
-        if ((time_t)r.start < now) meet_log_add(&r);
-    }
-}
+void meet_log_init(void) { s_ml_n = demo_meet_records(s_ml, 32); }
+void meet_log_demo(bool on) { if (on && !s_ml_n) meet_log_init(); }
 int meet_log_count(void) { return s_fl_empty ? 0 : s_ml_n; }
 const meet_rec_t *meet_log_at(int i) { return &s_ml[i]; }
-bool meet_log_is_sample(void) { return true; }
+bool meet_log_is_sample(void) { return !demo_on(); }
 int focus_log_count(void) { return s_fl_empty ? 0 : s_fl_n; }
 const focus_rec_t *focus_log_at(int i) { return &s_fl[i]; }
-bool focus_log_is_sample(void) { return !s_fl_empty; }
+bool focus_log_is_sample(void) { return !s_fl_empty && !demo_on(); }
 
 // Camera stand-in: a fixed test pattern, so the Camera test screen's layout can be previewed.
 #include "camera.h"
@@ -411,10 +395,11 @@ int main(int argc, char **argv)
     load_live_portfolio(out);
     load_live_hubspot(out);
     load_live_tasks(out);
+    if (getenv("DESKOS_DEMO_MODE")) demo_set(true);     // every picture of this run in demo mode: made-up data, neutral names
     ui_show(UI_SCR_DASH, false);
     const char *sfx = portrait ? "-portrait" : "";
     char path[512];
-#define SHOT(name, ms) do { settle(d, ms); snprintf(path, sizeof(path), "%s/%s%s.png", out, name, sfx); save_png(path); } while (0)
+#define SHOT(name, ms) do { settle(d, ms); if (getenv("DESKOS_DUMP_TEXT")) dump_text(name, d); snprintf(path, sizeof(path), "%s/%s%s.png", out, name, sfx); save_png(path); } while (0)
 
     SHOT("01-dashboard", 700);
     { extern void preview_tasks(int tab, int index); extern void tk_toggle(int index);
@@ -553,6 +538,38 @@ int main(int argc, char **argv)
             preview_name_edit("brand"); SHOT("t7b-change-name-ocean-light", 500); ui_wifi_close(); }
           s_pv_look = 5; s_pv_brand = brand[5]; s_theme = 2; ui_show(UI_SCR_DASH, false); ui_look_apply();
           preview_settings_tab(1); ui_show(UI_SCR_SETTINGS, false); SHOT("t7-appearance-mono-dark", 500);
+          return 0;
+      }
+      if (getenv("DESKOS_ONLY_DEMOMODE")) {   // demo mode switched on over whatever data is loaded: every main screen
+          extern void preview_settings_tab(int tab); extern void dash_view_set(int v); extern void preview_tasks(int tab, int index);
+          extern void preview_focus_area(const char *area, int tab); extern void ui_open_notification_center(void);
+          s_theme = 1; ui_show(UI_SCR_DASH, false); SHOT("d00-before-your-own-dashboard", 700);
+          preview_settings_tab(8); ui_show(UI_SCR_SETTINGS, false); SHOT("d01-privacy-switch-off", 500);
+          demo_set(true);
+          ui_show(UI_SCR_SETTINGS, false); SHOT("d02-privacy-switch-on", 500);
+          ui_show(UI_SCR_DASH, false); SHOT("d03-dashboard", 700);
+          s_theme = 2; ui_show(UI_SCR_DASH, false); SHOT("d04-dashboard-dark", 700); s_theme = 1;
+          dash_view_set(1); ui_show(UI_SCR_DASH, false); SHOT("d05-personal-view", 700); dash_view_set(0);
+          ui_show(UI_SCR_CALENDAR, false); SHOT("d06-calendar", 600);
+          preview_tasks(1, 0); ui_show(UI_SCR_TASKS, false); SHOT("d07-tasks", 600);
+          ui_show(UI_SCR_PIPELINE, false); SHOT("d08-pipeline", 700);
+          ui_show(UI_SCR_PORTFOLIO, false); SHOT("d09-portfolio", 600);
+          ui_show(UI_SCR_STOCKS, false); SHOT("d10-markets", 600);
+          ui_show(UI_SCR_WEATHER, false); SHOT("d11-weather", 600);
+          ui_show(UI_SCR_WXMAP, false); SHOT("d12-rain-map", 600);
+          ui_show(UI_SCR_FOCUS, false); SHOT("d13-focus-start", 600);
+          preview_focus_area("", 0); ui_show(UI_SCR_FOCUS_STATS, false); SHOT("d14-statistics-by-area", 600);
+          preview_focus_area("", 2); ui_show(UI_SCR_FOCUS_STATS, false); SHOT("d15-statistics-meetings", 600);
+          ui_show(UI_SCR_STATUS, false); SHOT("d16-status", 500);
+          ui_show(UI_SCR_DASH, false); ui_open_notification_center(); SHOT("d17-notifications", 600); clear_top(d);
+          preview_settings_tab(1); ui_show(UI_SCR_SETTINGS, false); SHOT("d18-settings-appearance", 500);
+          preview_settings_tab(5); ui_show(UI_SCR_SETTINGS, false); SHOT("d19-settings-data", 500);
+          preview_settings_tab(7); ui_show(UI_SCR_SETTINGS, false); SHOT("d20-settings-device", 500);
+          preview_settings_tab(9); ui_show(UI_SCR_SETTINGS, false); SHOT("d21-settings-connections", 500);
+          preview_settings_tab(10); ui_show(UI_SCR_SETTINGS, false); SHOT("d22-settings-about", 500);
+          ui_show(UI_SCR_EDIT, false); SHOT("d23-edit-dashboard", 600);
+          demo_set(false);
+          ui_show(UI_SCR_DASH, false); SHOT("d24-after-your-own-dashboard-again", 700);
           return 0;
       }
       if (getenv("DESKOS_ONLY_SETUP")) {   // tiles without a connection, with "Show sample data" off

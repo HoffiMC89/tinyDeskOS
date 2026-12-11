@@ -1,5 +1,6 @@
 // Focus mode: a timed session during which notifications wait. Every session goes into the record
 // in focus_log.c, which the statistics page reads.
+#include "demo.h"
 #include "owner_config.h"
 #include <stdio.h>
 #include <string.h>
@@ -31,7 +32,7 @@ static void finish(int how);
 static char s_task[96];
 static char s_area[24];             // the area word the next session is for (kept in the log only with the owner's switch on)
 static int s_stats_tab;             // the statistics page's lower right card: 0 = by area, 1 = latest sessions
-static bool area_on(void) { return settings_get_int("f_area", 0) != 0; }
+static bool area_on(void) { return demo_int("f_area", 0) != 0; }
 static lv_obj_t *s_lbl_left, *s_arc, *s_lbl_clock, *s_lbl_held;
 
 bool focus_running(void) { return s_state == F_RUN || s_state == F_PAUSE; }
@@ -236,7 +237,8 @@ static lv_obj_t *s_new_lbl;
 static void tabs_load(void)
 {
     static char all[TABS_MAX * 25];
-    settings_get_str("f_tabs", all, sizeof(all), TABS_STD);
+    if (demo_on()) strlcpy(all, DEMO_AREAS, sizeof(all));     // the owner's own list is not shown, and not changed
+    else settings_get_str("f_tabs", all, sizeof(all), TABS_STD);
     s_tabs = 0;
     for (char *p = all; *p && s_tabs < TABS_MAX; ) {
         size_t n = strcspn(p, "\n");
@@ -247,6 +249,7 @@ static void tabs_load(void)
 
 static void tabs_save(void)
 {
+    if (demo_on()) return;
     static char all[TABS_MAX * 25];
     all[0] = 0;
     for (int i = 0; i < s_tabs; i++) { strlcat(all, s_tab[i], sizeof(all)); strlcat(all, "\n", sizeof(all)); }
@@ -263,7 +266,7 @@ static void on_area(lv_event_t *e)
 
 static void on_tabs_edit(lv_event_t *e) { s_tabs_edit = true; s_new[0] = 0; s_shift = true; ui_show(UI_SCR_FOCUS, false); }
 static void on_tabs_done(lv_event_t *e) { s_tabs_edit = false; ui_show(UI_SCR_FOCUS, false); }
-static void on_tabs_std(lv_event_t *e) { settings_set_str("f_tabs", TABS_STD); ui_show(UI_SCR_FOCUS, false); }
+static void on_tabs_std(lv_event_t *e) { if (!demo_on()) settings_set_str("f_tabs", TABS_STD); ui_show(UI_SCR_FOCUS, false); }
 static void on_tab_remove(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);

@@ -21,6 +21,7 @@ bool tk_line_json(const char *md, const task_t *t, bool done, char *out, size_t 
 
 task_t *tk_store(void);              // room for TASKS_MAX tasks
 void tk_demo(dash_data_t *d);        // sample tasks until the canvas is connected
+void tk_demo_into(dash_data_t *d, task_t *store);   // the same into another list (demo mode)
 void tk_show(const task_t *got, int n);   // puts freshly read tasks on screen (keeps ticks made here)
 void tk_toggle(int index);           // UI: tick or reopen a task (LVGL lock held)
 int tk_open_count(int prio, int *urgent);

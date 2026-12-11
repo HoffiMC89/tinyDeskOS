@@ -3,6 +3,7 @@
 #include "settings.h"
 #include "hs_api.h"
 #include "wx_places.h"
+#include "demo.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,10 +12,16 @@
 #include "esp_heap_caps.h"
 #endif
 
-static dash_data_t s_data;
+// Two sets of data: the real one, which the sources write into, and a made-up one for demo mode.
+// The screens read whichever is on show; the sample generators below write into whichever s_fill names.
+static dash_data_t s_real, s_demo;
+static dash_data_t *s_fill = &s_real;
+static bool s_show_demo;
+#define s_data (*s_fill)
+#define FILL_DEMO (s_fill == &s_demo)
 
-const dash_data_t *data_get(void) { return &s_data; }
-dash_data_t *data_mut(void) { return &s_data; }
+const dash_data_t *data_get(void) { return s_show_demo ? &s_demo : &s_real; }
+dash_data_t *data_mut(void) { return &s_real; }
 
 static void meeting(int i, const char *title, const char *who, const char *where, int in_min, int minutes, bool booked)
 {
@@ -57,6 +64,7 @@ static void quote(const char *sym, const char *name, bool is_index, int cents, i
 }
 
 static void demo_personal(void);
+static task_t *demo_tasks(void);
 
 void data_demo_init(void)
 {
@@ -70,14 +78,21 @@ void data_demo_init(void)
     meeting(3, "1:1 Grace", "Grace Moreno", "Office", 330, 30, false);
     s_data.n_meetings = 4;
     demo_calendar();
-    tk_demo(&s_data);
+    if (FILL_DEMO) {
+        tk_demo_into(&s_data, demo_tasks());
+        static const char *const who[] = { "Elena Park", "Tom Reyes", "Maya Chen" };      // names in place of "Sample ..."
+        for (int i = 0, k = 0; i < s_data.n_tasks; i++) {
+            task_t *t = &demo_tasks()[i];
+            if (!strncmp(t->who, "Sample ", 7)) strlcpy(t->who, who[k++ % 3], sizeof(t->who));
+        }
+    } else tk_demo(&s_data);
     demo_personal();
 
     const stage_t st[] = {
         { "Discovery", 9, 186000 }, { "Strategy", 6, 142000 }, { "Proposal", 4, 118000 },
         { "Negotiation", 2, 64000 }, { "Won (30d)", 3, 71000 } };
     s_demo_pipe = &s_data.pipes[0];
-    strlcpy(s_demo_pipe->name, hs_pipe_name(0), sizeof(s_demo_pipe->name));
+    strlcpy(s_demo_pipe->name, FILL_DEMO ? "Sales" : hs_pipe_name(0), sizeof(s_demo_pipe->name));
     memcpy(s_demo_pipe->stages, st, sizeof(st));
     s_demo_pipe->n_stages = 5;
     s_demo_pipe->total = 510000;
@@ -97,12 +112,12 @@ void data_demo_init(void)
     deal("Gulf Stream HVAC", 3, 33000, 8000, false);
 #if PIPES > 1
     s_data.pipes[1] = s_data.pipes[0];
-    strlcpy(s_data.pipes[1].name, hs_pipe_name(1), sizeof(s_data.pipes[1].name));
+    strlcpy(s_data.pipes[1].name, FILL_DEMO ? "Partners" : hs_pipe_name(1), sizeof(s_data.pipes[1].name));
 #endif
 
     s_data.claude = (service_t){ "Claude", SVC_OK, "All systems operational" };
     char work[20];                                     // sample: a bot named after the work view
-    settings_get_str("name_work", work, sizeof(work), "Work");
+    demo_str("name_work", work, sizeof(work), "Work");
     s_data.bots[0] = (service_t){ "", SVC_OK, "Replied 4 min ago" };
     snprintf(s_data.bots[0].name, sizeof(s_data.bots[0].name), "%s Slack bot", work);
     s_data.bots[1] = (service_t){ "Lead router", SVC_OK, "Last run 09:00" };
@@ -116,7 +131,7 @@ void data_demo_init(void)
     memcpy(s_data.social_series, fol, sizeof(fol));
 
     weather_t *w = &s_data.wx[0];
-    strlcpy(w->place, WX_PLACE[0].name, sizeof(w->place));
+    strlcpy(w->place, FILL_DEMO ? DEMO_PLACE_HOME : WX_PLACE[0].name, sizeof(w->place));
     w->unit = WX_PLACE[0].unit;
     w->temp = 26; w->feels = 27; w->hi = 28; w->lo = 22;
     w->cond = WX_PARTLY;
@@ -141,7 +156,7 @@ void data_demo_init(void)
     for (int p = 1; p < WX_PLACES; p++) {
         s_data.wx[p] = *w;
         weather_t *o = &s_data.wx[p];
-        strlcpy(o->place, WX_PLACE[p].name, sizeof(o->place));
+        strlcpy(o->place, FILL_DEMO ? DEMO_PLACE_AWAY : WX_PLACE[p].name, sizeof(o->place));
         o->unit = WX_PLACE[p].unit;
         o->temp = 3; o->feels = 0; o->hi = 5; o->lo = -1; o->cond = WX_CLOUDY;
         strlcpy(o->next, "Snow in 2 h 10", sizeof(o->next));
@@ -197,13 +212,70 @@ void data_demo_init(void)
     s_data.nums[3] = (num_t){ "On time", 94, true, 2, "jobs" };
 }
 
+// ---------------------------------------------------------------- demo mode
+
+static task_t *demo_tasks(void)
+{
+    static task_t *store;
+#ifdef ESP_PLATFORM
+    if (!store) store = heap_caps_calloc(TASKS_MAX, sizeof(task_t), MALLOC_CAP_SPIRAM);
+#else
+    if (!store) store = calloc(TASKS_MAX, sizeof(task_t));
+#endif
+    return store;
+}
+
+// The demo set counts as live and fresh, so no tile marks it as a sample or as old.
+static void demo_stamp(void)
+{
+    time_t now = time(NULL);
+    s_demo.demo = false;
+    s_demo.cal_live = s_demo.pcal_live = s_demo.hs_live = s_demo.tasks_live = s_demo.pf_live = s_demo.svc_live = true;
+    for (int p = 0; p < WX_PLACES; p++) s_demo.wx[p].live = true;
+    s_demo.t_wx = now - 4 * 60; s_demo.t_mkt = now - 3 * 60; s_demo.t_cal = now - 2 * 60; s_demo.t_hs = now - 5 * 60;
+    s_demo.t_tasks = now - 60; s_demo.t_pcal = now - 6 * 60; s_demo.pf_t1 = now - 2 * 60;
+    s_demo.updated = now;
+}
+
+// Builds the made-up set afresh (its meetings are counted from now) and puts it on show, or takes it off.
+void data_demo_show(bool on)
+{
+    if (on) {
+        s_fill = &s_demo;
+        data_demo_init();
+        s_fill = &s_real;
+        demo_stamp();
+    }
+    s_show_demo = on;
+    s_real.rev++;
+    s_demo.rev = s_real.rev;
+}
+
+// A tick on a made-up task: on screen only.
+void data_demo_toggle_task(int index)
+{
+    if (!s_show_demo || index < 0 || index >= s_demo.n_tasks) return;
+    task_t *t = &demo_tasks()[index];
+    t->done = !t->done;
+    s_demo.rev++;
+}
+
+// Once a minute while it is on show: keep the demo set looking freshly updated.
+void data_demo_tick(void)
+{
+    if (!s_show_demo) return;
+    int rev = s_demo.rev;
+    demo_stamp();
+    s_demo.rev = rev;
+}
+
 int data_pipe_index(void)
 {
     int i = settings_get_int("hs_pipe", 0);
     return i < 0 || i >= PIPES ? 0 : i;
 }
 
-const pipe_t *data_pipe(void) { return &s_data.pipes[data_pipe_index()]; }
+const pipe_t *data_pipe(void) { return &data_get()->pipes[data_pipe_index()]; }
 
 void fmt_money(char *out, int len, int usd)
 {
@@ -244,7 +316,7 @@ const char *wx_name(wx_t c)
 bool data_is_daytime(void)
 {
     time_t now = time(NULL);
-    const weather_t *w = &s_data.wx[0];
+    const weather_t *w = &data_get()->wx[0];
     if (w->sunrise && w->sunset) return now >= w->sunrise && now < w->sunset;
     struct tm lt;
     localtime_r(&now, &lt);
@@ -305,21 +377,22 @@ void fmt_ago(char *out, int len, time_t when)
     else { struct tm t; localtime_r(&when, &t); strftime(out, len, "%a", &t); }
 }
 
-meeting_t *data_pcal_store(void)
+static meeting_t *pcal_store_of(int demo)          // 0: the real one, 1: demo mode's own
 {
-    static meeting_t *store;
+    static meeting_t *store[2];
 #ifdef ESP_PLATFORM
-    if (!store) store = heap_caps_calloc(PCAL_MAX, sizeof(meeting_t), MALLOC_CAP_SPIRAM);
+    if (!store[demo]) store[demo] = heap_caps_calloc(PCAL_MAX, sizeof(meeting_t), MALLOC_CAP_SPIRAM);
 #else
-    if (!store) store = calloc(PCAL_MAX, sizeof(meeting_t));
+    if (!store[demo]) store[demo] = calloc(PCAL_MAX, sizeof(meeting_t));
 #endif
-    return store;
+    return store[demo];
 }
+meeting_t *data_pcal_store(void) { return pcal_store_of(0); }
 
 // Sample entries for the personal calendar until its link is connected.
 static void demo_personal(void)
 {
-    meeting_t *p = data_pcal_store();
+    meeting_t *p = pcal_store_of(FILL_DEMO);
     if (!p) return;
     struct tm lt; time_t now = time(NULL); localtime_r(&now, &lt);
     lt.tm_hour = lt.tm_min = lt.tm_sec = 0; lt.tm_isdst = -1;
@@ -331,12 +404,12 @@ static void demo_personal(void)
         { 5, 10 * 60, 120, false, 3, "Sample: long run" }, { 8, 17 * 60, 90, false, 3, "Sample: padel" },
         { 10, 12 * 60 + 30, 60, false, 0, "Sample: lunch with a friend" } };
     static char me[20];                                // the first sample calendar carries the personal view's name
-    settings_get_str("name_me", me, sizeof(me), "Me");
+    demo_str("name_me", me, sizeof(me), "Me");
     const char *const NAME[PCAL_SRC] = { me, "Family", "Kids", "Sport" };
     const int n = sizeof(S) / sizeof(S[0]);
     memset(p, 0, sizeof(meeting_t) * n);
     for (int i = 0; i < n; i++) {
-        strlcpy(p[i].title, S[i].t, sizeof(p[i].title));
+        strlcpy(p[i].title, S[i].t + (FILL_DEMO && !strncmp(S[i].t, "Sample: ", 8) ? 8 : 0), sizeof(p[i].title));   // demo mode: no "Sample:" in front
         p[i].start = d0 + S[i].day * 86400 + S[i].min * 60; p[i].minutes = S[i].len; p[i].all_day = S[i].all;
         p[i].src = S[i].src;
     }
@@ -344,16 +417,17 @@ static void demo_personal(void)
     s_data.pcal = p; s_data.n_pcal = n;
 }
 
-meeting_t *data_cal_store(void)
+static meeting_t *cal_store_of(int demo)          // 0: the real one, 1: demo mode's own
 {
-    static meeting_t *store;
+    static meeting_t *store[2];
 #ifdef ESP_PLATFORM
-    if (!store) store = heap_caps_calloc(CAL_MAX, sizeof(meeting_t), MALLOC_CAP_SPIRAM);
+    if (!store[demo]) store[demo] = heap_caps_calloc(CAL_MAX, sizeof(meeting_t), MALLOC_CAP_SPIRAM);
 #else
-    if (!store) store = calloc(CAL_MAX, sizeof(meeting_t));
+    if (!store[demo]) store[demo] = calloc(CAL_MAX, sizeof(meeting_t));
 #endif
-    return store;
+    return store[demo];
 }
+meeting_t *data_cal_store(void) { return cal_store_of(0); }
 
 void data_cal_range(time_t now, time_t *from, time_t *to)
 {
@@ -398,7 +472,7 @@ static void demo_calendar(void)
         { 1530, 60, "Customer review, second site", "Jonas, Petra", "Teams", "Look back at the pilot project and plan the next quarter." },
         { 1630, 30, "Week wrap-up", "Grace, Phil, Maya", "Office", "" },
     };
-    meeting_t *c = data_cal_store();
+    meeting_t *c = cal_store_of(FILL_DEMO);
     time_t from, to;
     data_cal_range(time(NULL), &from, &to);
     int n = 0;

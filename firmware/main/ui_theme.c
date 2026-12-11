@@ -1,5 +1,6 @@
 #include "ui_theme.h"
 #include "owner_config.h"
+#include "demo.h"
 #include "esp_err.h"
 
 #include <ctype.h>
@@ -73,7 +74,7 @@ uint32_t ui_look_colour(int look, bool light, int token)
     }
 }
 
-const char *ui_look_name(int look) { return look >= 0 && look < UI_LOOKS ? LOOK[look].name : ""; }
+const char *ui_look_name(int look) { return look == 0 && demo_on() ? "Classic" : look >= 0 && look < UI_LOOKS ? LOOK[look].name : ""; }   // the owner's theme name stays private in demo mode
 int ui_look_radius(int look) { return look >= 0 && look < UI_LOOKS ? LOOK[look].radius : OWN_LOOK_RADIUS; }
 
 void ui_theme_set(bool light)

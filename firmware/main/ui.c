@@ -1,4 +1,5 @@
 // tinyDeskOS shell: screens and navigation, top bars, notification toasts and store, night mode.
+#include "demo.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -22,8 +23,13 @@ static lv_obj_t *s_toast;
 // ---------------------------------------------------------------- notification store
 
 #define NOTES_MAX 20
-static ui_note_t s_notes[NOTES_MAX];
-static int s_note_n;
+// Two lists: the owner's, and a made-up one that is on show in demo mode. What arrives from the
+// owner's sources during demo mode goes into the owner's list unseen and is there afterwards.
+static bool s_demo_note;                 // the notification being raised is demo mode's own
+static ui_note_t s_notes_real[NOTES_MAX], s_notes_demo[NOTES_MAX];
+static int s_note_n_real, s_note_n_demo;
+#define s_notes  (demo_on() ? s_notes_demo : s_notes_real)
+#define s_note_n (*(demo_on() ? &s_note_n_demo : &s_note_n_real))
 
 int ui_notes(const ui_note_t **out) { *out = s_notes; return s_note_n; }
 int ui_unread_count(void) { int n = 0; for (int i = 0; i < s_note_n; i++) n += s_notes[i].unread; return n; }
@@ -98,8 +104,8 @@ static void view_switch(lv_obj_t *bar)
     lv_obj_set_style_margin_left(seg, 10, 0);
     // The two views carry the owner's own names (settings "name_work", "name_me").
     char name[2][20];
-    settings_get_str("name_work", name[0], sizeof(name[0]), "Work");
-    settings_get_str("name_me", name[1], sizeof(name[1]), "Personal");
+    demo_str("name_work", name[0], sizeof(name[0]), "Work");
+    demo_str("name_me", name[1], sizeof(name[1]), "Personal");
     for (int v = 0; v < 2; v++) {
         bool on = dash_view() == v;
         lv_obj_t *p = ui_box(seg, LV_FLEX_FLOW_ROW, 8);
@@ -132,7 +138,7 @@ static void top_bar(lv_obj_t *scr, const char *title, const char *subtitle)
 
     if (!title) {
         // Top left: the logo mark, the owner's name as text, or nothing (setting "logo": 0, 1, 2).
-        int logo_kind = settings_get_int("logo", UI_LOGO_DEFAULT);
+        int logo_kind = demo_int("logo", UI_LOGO_DEFAULT);
         if (logo_kind == 0) {
             lv_obj_t *logo = lv_image_create(bar);
             lv_image_set_src(logo, ui_logo());
@@ -140,7 +146,7 @@ static void top_bar(lv_obj_t *scr, const char *title, const char *subtitle)
             lv_obj_set_style_image_recolor_opa(logo, LV_OPA_COVER, 0);
         } else if (logo_kind == 1) {
             char brand[24];
-            settings_get_str("brand", brand, sizeof(brand), "tinyDeskOS");
+            demo_str("brand", brand, sizeof(brand), "tinyDeskOS");
             ui_text(bar, &font_bold_28, T_INK, brand);
         }
         view_switch(bar);
@@ -277,8 +283,24 @@ static void toast_timeout(lv_timer_t *tm)
     if (t == s_toast) toast_hide(t);
 }
 
+static void note_keep(ui_note_t *list, int *count, note_kind_t kind, const char *title, const char *body, ui_screen_t target, long when, bool unread)
+{
+    if (*count == NOTES_MAX) { memmove(list, list + 1, sizeof(list[0]) * (NOTES_MAX - 1)); (*count)--; }
+    ui_note_t *n = &list[(*count)++];
+    n->kind = kind;
+    strlcpy(n->title, title, sizeof(n->title));
+    strlcpy(n->body, body, sizeof(n->body));
+    n->target = target;
+    n->when = when;
+    n->unread = unread;
+}
+
 void ui_notify(note_kind_t kind, const char *title, const char *body, ui_screen_t target)
 {
+    if (demo_on() && !s_demo_note) {                // from the owner's own sources: kept for later, not shown now
+        note_keep(s_notes_real, &s_note_n_real, kind, title, body, target, (long)time(NULL), true);
+        return;
+    }
     if (s_note_n == NOTES_MAX) { memmove(s_notes, s_notes + 1, sizeof(s_notes[0]) * (NOTES_MAX - 1)); s_note_n--; }
     ui_note_t *n = &s_notes[s_note_n++];
     n->kind = kind;
@@ -620,6 +642,23 @@ void ui_show(ui_screen_t s, bool animate)
     lv_screen_load_anim(scr, LV_SCREEN_LOAD_ANIM_NONE, 0, 0, true);
 }
 
+// Demo mode on: a few made-up notifications are on show. Off: the owner's list is back. Then redraw.
+void ui_demo_changed(bool on)
+{
+    if (on) {
+        long now = (long)time(NULL);
+        s_note_n_demo = 0;
+        note_keep(s_notes_demo, &s_note_n_demo, NOTE_WEATHER, "Rain starts in 50 min", "Showers until about 16:00", UI_SCR_WEATHER, now - 55 * 60, false);
+        note_keep(s_notes_demo, &s_note_n_demo, NOTE_MEETING, "AI strategy call with Dana Whitfield", "Booked for today \xC2\xB7 Google Meet", UI_SCR_CALENDAR, now - 31 * 60, false);
+        note_keep(s_notes_demo, &s_note_n_demo, NOTE_DEAL, "Northwind Manufacturing \xC2\xB7 $24,000", "Discovery stage \xC2\xB7 created by a web form", UI_SCR_PIPELINE, now - 8 * 60, true);
+    }
+    if (s_toast) lv_obj_delete(s_toast);
+    if (s_head) head_done(MEET_NOT_SHOWN);
+    memset(&s_mrec, 0, sizeof(s_mrec));             // a warning in progress belongs to the data that was on show
+    ui_look_apply();
+    if (s_disp) ui_show(s_current == UI_SCR_AMBIENT ? UI_SCR_DASH : s_current, false);
+}
+
 void ui_back(void) { ui_show(UI_SCR_DASH, true); }
 
 static void tick(lv_timer_t *t)
@@ -643,6 +682,8 @@ static void tick(lv_timer_t *t)
     }
     if (s_current != UI_SCR_AMBIENT && s_current != UI_SCR_EDIT) ui_theme_refresh();  // sunrise / sunset switch
     static int seen_rev;
+    static int demo_min = -1;
+    if (lt.tm_min != demo_min) { demo_min = lt.tm_min; data_demo_tick(); }     // demo mode's data stays fresh
     if (data_get()->rev != seen_rev) {             // a data source delivered: redraw what shows it
         seen_rev = data_get()->rev;
         if (s_current == UI_SCR_DASH || s_current == UI_SCR_WEATHER || s_current == UI_SCR_WXMAP) ui_show(s_current, false);

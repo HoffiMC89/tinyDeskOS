@@ -1,14 +1,15 @@
 # A stand for the display
 
+![The stand with the display](stand_with_screen_front.png)
+
 A light, open-frame desk stand for the Guition JC8012P4A1C, designed for this project. It holds
 the display in landscape, leaning back at 57 degrees from the desk, which faces a seated person
 squarely at a normal desk distance. There are no screws: the display rests in the stand by its own
 weight.
 
-| | |
-|---|---|
-| ![Front](stand_with_screen_front.png) | ![Back](stand_with_screen_back.png) |
-| ![Side](side_view.png) | ![The ledge at the bottom edge](ledge_detail.png) |
+| | | |
+|---|---|---|
+| ![Back](stand_with_screen_back.png) | ![Side](side_view.png) | ![The ledge at the bottom edge](ledge_detail.png) |
 
 **The stand has not been test-printed yet.** The design was checked on the computer against the
 display's published dimensions, and the settings below are what it was designed for. If you print

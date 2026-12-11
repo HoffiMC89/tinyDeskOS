@@ -227,3 +227,6 @@ void fmt_until(char *out, int len, time_t when);     // "in 12 min", "in 2 h", "
 void fmt_hm(char *out, int len, time_t when);        // "14:30"
 void fmt_price(char *out, int len, const quote_t *q); // "$182.44", "5,987.40"
 void fmt_change(char *out, int len, int bp);         // "+1.25%"
+
+void data_demo_tick(void);          // demo mode: keeps the made-up data looking fresh (once a minute)
+void data_demo_toggle_task(int index);   // demo mode: tick a made-up task

@@ -1,4 +1,5 @@
 #include "tk_api.h"
+#include "demo.h"
 
 #include <ctype.h>
 #include <stdint.h>
@@ -289,6 +290,10 @@ void tk_show(const task_t *got, int n)
 
 void tk_toggle(int index)
 {
+    if (demo_on()) {                                // demo mode: tick the made-up task on screen, write nothing anywhere
+        data_demo_toggle_task(index);
+        return;
+    }
     dash_data_t *d = data_mut();
     task_t *s = tk_store();
     if (!s || index < 0 || index >= d->n_tasks) return;
@@ -314,7 +319,9 @@ int tk_open_count(int prio, int *urgent)
     return n;
 }
 
-void tk_demo(dash_data_t *d)
+void tk_demo(dash_data_t *d) { tk_demo_into(d, tk_store()); }
+
+void tk_demo_into(dash_data_t *d, task_t *s)
 {
     static const struct { int prio; const char *area, *title, *due, *who, *src, *note; } S[] = {
         { 1, "Sales", "Send the revised proposal to Northwind Manufacturing", "today", "Dana Whitfield", "Gmail",
@@ -328,7 +335,6 @@ void tk_demo(dash_data_t *d)
         { 2, "Product", "Decide on the dashboard export format", "next week", "Phil", "Granola", "PDF or spreadsheet. Customers asked for both." },
         { 3, "Admin", "Renew the design tool subscription", "open", "", "Gmail", "Renews automatically on the 20th." },
     };
-    task_t *s = tk_store();
     if (!s) return;
     int n = sizeof(S) / sizeof(S[0]);
     memset(s, 0, sizeof(task_t) * n);

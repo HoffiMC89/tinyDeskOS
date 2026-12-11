@@ -1,0 +1,5 @@
+#!/bin/zsh
+# tinyDeskOS command. Usage: ./deskos install | settings | build | deploy | monitor | restore
+HERE="${0:A:h}"
+. "$HERE/tools/env.sh" >/dev/null 2>&1
+exec python "$HERE/tools/deskos.py" "$@"

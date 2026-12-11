@@ -1,0 +1,20 @@
+# tinyDeskOS appearance file. Copy this to owner/appearance.txt, change the lines you want and
+# run `./deskos look` to send it to the display over Wi-Fi. It also goes along with every `./deskos deploy`.
+# Everything here can also be set on the display itself under Settings, Appearance, except the logo picture.
+#
+# theme:          own | slate | forest | ocean | sand | mono     ("own" is the theme from the config file)
+theme slate
+
+# corner:         what stands at the top left: logo | name | nothing
+corner name
+
+# name:           shown at the top left when corner is "name" (up to 16 characters)
+name Northwind
+
+# The two sides of the switch at the top (up to 10 characters each)
+work_view Work
+personal_view Sam
+
+# logo_file:      your own logo, a PNG, JPEG or simple SVG with one colour. It is drawn 30 points high,
+#                 up to 240 wide, in the theme's text colour. Leave the line out to keep the built-in mark.
+# logo_file my-logo.png

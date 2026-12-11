@@ -1,0 +1,14 @@
+dependencies:
+  idf: ">=6.1"
+  lvgl/lvgl: "^9.2"
+  espressif/esp_lvgl_port: "^2.6"
+  espressif/esp_lcd_jd9365: "*"
+  espressif/esp_lcd_touch: "^1.1"
+  espressif/esp_wifi_remote: "*"
+  espressif/esp_hosted: "*"
+  espressif/mdns: "*"
+  espressif/cjson: "*"
+  espressif/esp_codec_dev: "^1.3"
+  espressif/esp_video: "^2.6.0"
+  ov02c10:
+    path: ../components/ov02c10

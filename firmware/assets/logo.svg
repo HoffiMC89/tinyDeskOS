@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 30">
+<!-- tinyDeskOS mark: a small screen on its stand. Filled paths only (M L C Z), one colour. -->
+<path d="M 6 1 L 38 1 C 40.2 1 42 2.8 42 5 L 42 19 C 42 21.2 40.2 23 38 23 L 6 23 C 3.8 23 2 21.2 2 19 L 2 5 C 2 2.8 3.8 1 6 1 Z"/>
+<path d="M 7 5 L 7 19 L 37 19 L 37 5 Z"/>
+<path d="M 11 15 L 11 9 L 14 9 L 14 15 Z"/>
+<path d="M 17 15 L 17 11 L 20 11 L 20 15 Z"/>
+<path d="M 23 15 L 23 8 L 26 8 L 26 15 Z"/>
+<path d="M 17 23 L 27 23 L 30 29 L 14 29 Z"/>
+</svg>

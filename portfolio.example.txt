@@ -1,0 +1,15 @@
+# DeskOS portfolio file. Copy this to portfolio.txt (same folder) and replace the sample lines.
+# It stays on this USB stick and on the display; only the ticker symbols are ever sent out
+# (to fetch prices), never your share counts or values.
+#
+# HOLDINGS: one line per position: TICKER  SHARES   (fractions are fine)
+VOO    12.5
+AAPL   40
+NVDA   25.75
+
+# RECURRING BUYS: buy  TICKER  DOLLARS  HOW-OFTEN  STARTING
+#   HOW-OFTEN: daily | weekly | biweekly | monthly
+#   STARTING:  the date of the next purchase, YYYY-MM-DD (weekly/biweekly repeat on that weekday,
+#              monthly on that day of the month)
+buy VOO   100  weekly    2026-12-07
+buy NVDA   50  monthly   2026-12-15

@@ -1,0 +1,63 @@
+CONFIG_IDF_TARGET="esp32p4"
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_SPI_FLASH_SUPPORT_BOYA_CHIP=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x10000
+CONFIG_APP_PROJECT_VER_FROM_CONFIG=n
+
+# Performance and memory
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+# Internal RAM is kept for what must live there (the link to the Wi-Fi chip, encryption hardware,
+# task stacks). Screen objects and TLS buffers go to PSRAM; with the old limits they filled the
+# internal RAM and connections started to time out.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=64
+CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=131072
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# Encryption in software: the hardware AES/SHA path needs large unbroken blocks of internal RAM for
+# every TLS record; when it cannot get one the request fails and the link to the Wi-Fi chip stalls.
+CONFIG_MBEDTLS_HARDWARE_AES=n
+CONFIG_MBEDTLS_HARDWARE_SHA=n
+CONFIG_CACHE_L2_CACHE_256KB=y
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_FREERTOS_HZ=1000
+
+# OTA: rollback if a new firmware fails, and only accept signed firmware.
+# This verifies signatures in software and burns NO eFuses (fully reversible over USB).
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
+CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="../keys/deskos-signing.pem"
+CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y
+
+# Networking
+CONFIG_LWIP_DNS_SUPPORT_MDNS_QUERIES=y
+CONFIG_LWIP_LOCAL_HOSTNAME="deskos"
+
+# LVGL (PPA does the landscape rotation in hardware)
+CONFIG_LVGL_PORT_ENABLE_PPA=y
+CONFIG_LV_DEF_REFR_PERIOD=15
+# LVGL objects live in the system heap (PSRAM), not a fixed 64 KB pool
+CONFIG_LV_USE_CLIB_MALLOC=y
+CONFIG_LV_USE_CLIB_STRING=y
+CONFIG_LV_USE_CLIB_SPRINTF=y
+CONFIG_LV_USE_FS_STDIO=n
+
+# No camera, no audio, no Bluetooth
+CONFIG_BT_ENABLED=n
+# Draw on both cores
+CONFIG_LV_OS_FREERTOS=y
+CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT=2
+CONFIG_LV_DRAW_THREAD_STACK_SIZE=16384
+CONFIG_ESP_HOSTED_P4_DEV_BOARD_NONE=y
+
+# Camera test (Settings): Espressif video stack with automatic exposure and white balance.
+CONFIG_ESP_VIDEO_ENABLE_ISP_PIPELINE_CONTROLLER=y
+# CONFIG_ESP_VIDEO_ENABLE_DVP_VIDEO_DEVICE is not set
+CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y

@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Stops a commit that would put a secret or a private file into the repository.
+
+Switched on once per copy of the repository with:  git config core.hooksPath tools/git-hooks
+It reads what is about to be committed (not the working files) and refuses the commit when it finds
+  - a private file: a key, the holdings, the appearance file, logs, cached data, the factory backup
+  - something shaped like a token, a private key, a private calendar link, a home-network address,
+    a computer's name or an email address.
+Words of your own to keep out (your name, a customer) go one per line into .private-words, which is
+never committed; those only warn, unless you commit with TINYDESK_STRICT=1.
+Nothing found is printed in full: only the file, the line and the first few characters.
+"""
+import os
+import re
+import subprocess
+import sys
+
+BLOCKED_PATHS = [
+    (r"^owner/", "this display's own folder"), (r"^firmware/config/", "generated from the owner folder"),
+    (r"(^|/)keys/", "a signing key folder"), (r"\.(pem|key|p12)$", "a key file"),
+    (r"(^|/)portfolio\.txt$", "your holdings"), (r"(^|/)pf_config\.h$", "your holdings, generated"),
+    (r"(^|/)appearance\.txt$", "your appearance file"), (r"(^|/)(logs|previews|backup|reference|focus)/", "private data or vendor material"),
+    (r"\.log$", "a log"), (r"(^|/)\.cache/", "cached real data"), (r"(^|/)\.env", "an environment file"),
+    (r"(^|/)sdkconfig(\.old)?$", "a build configuration that can hold Wi-Fi details"),
+]
+SECRETS = [
+    ("a Slack token", r"xox[abeprs]-[A-Za-z0-9-]{10,}"),
+    ("a HubSpot key", r"pat-(na|eu)\d?-[0-9a-f-]{20,}"),
+    ("a Google client secret", r"GOCSPX-[A-Za-z0-9_-]{10,}"),
+    ("a Google token", r"(1//[A-Za-z0-9_-]{30,}|ya29\.[A-Za-z0-9_-]{20,})"),
+    ("a GitHub token", r"gh[pousr]_[A-Za-z0-9]{30,}"),
+    ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    ("a private calendar link", r"(webcal|https)://[^\s\"']*(icloud\.com/published|/calendar/ical/)[^\s\"']*"),
+    ("a home-network address", r"\b(192\.168|10\.\d{1,3})\.\d{1,3}\.\d{1,3}\b"),
+    ("a computer's name", r"\b[A-Za-z0-9-]*(MacBook|iMac|Mac-mini)[A-Za-z0-9-]*\.local\b"),
+    ("an email address", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
+]
+# Addresses and hosts that are fine to publish.
+ALLOWED = re.compile(r"(@example\.(com|org)|noreply@|@users\.noreply\.github\.com|192\.168\.1\.50|192\.168\.4\.1)")
+TEXT_MAX = 2_000_000
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True).stdout
+
+
+def main():
+    names = [n for n in git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").decode().split("\0") if n]
+    words = []
+    if os.path.exists(".private-words"):
+        words = [w.strip() for w in open(".private-words", encoding="utf-8") if w.strip() and not w.startswith("#")]
+    stop, warn = [], []
+    for name in names:
+        for pat, what in BLOCKED_PATHS:
+            if re.search(pat, name):
+                stop.append(f"{name}: {what}")
+        blob = git("show", f":{name}")
+        if len(blob) > TEXT_MAX or b"\0" in blob[:8000]:
+            continue                                    # a picture, a font, a large generated table
+        for n, line in enumerate(blob.decode("utf-8", "ignore").splitlines(), 1):
+            if len(line) > 4000:
+                continue
+            for what, pat in SECRETS:
+                for m in re.finditer(pat, line):
+                    if not ALLOWED.search(m.group(0)):
+                        stop.append(f"{name}:{n}: {what} ({m.group(0)[:4]}...)")
+            for w in words:
+                if re.search(r"\b" + re.escape(w) + r"\b", line, re.I):
+                    warn.append(f"{name}:{n}: one of your private words")
+    if warn:
+        print(f"\nPrivate words found in {len(warn)} places (fine for a private repository, not for a public one):")
+        for w in warn[:12]:
+            print("  " + w)
+        if len(warn) > 12:
+            print(f"  ... and {len(warn) - 12} more")
+        if os.environ.get("TINYDESK_STRICT") == "1":
+            stop += warn
+    if stop:
+        print(f"\nCommit stopped: {len(stop)} thing(s) that must not go into the repository.")
+        for s in stop[:40]:
+            print("  " + s)
+        print("\nTake them out of the commit (git rm --cached <file>) or fix the line, then commit again.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

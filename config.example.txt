@@ -1,0 +1,79 @@
+# tinyDeskOS configuration: what is built into the firmware for one particular display.
+#
+# The lines below are the defaults. To make the display your own, create a folder called `owner`
+# next to this file, copy this file into it as `owner/config.txt` and change what you need.
+# `./deskos build` then lays your values over the code. The `owner` folder is private: it is never
+# committed, so your places, pipelines and names stay with you.
+#
+# After changing a place, run `python3 tools/make_maps.py` once: it redraws the rain maps.
+
+# Weather places, exactly two: name | latitude | longitude | unit (C or F)
+# Use the town centre, not a street address: the coordinates are sent to the weather service.
+place New York | 40.7128 | -74.0060 | F
+place London | 51.5074 | -0.1278 | C
+
+# Focus areas offered as standard (up to 12, each up to 23 characters). More can be added on the display.
+areas Operations, Finance, People, Sales, Strategy
+
+# Markets tile, up to six: Yahoo Finance symbol | short name | full name | index or share
+market %5EGSPC | S&P 500 | S&P 500 index | index
+market %5EIXIC | NASDAQ | Nasdaq Composite | index
+market AAPL | AAPL | Apple | share
+market MSFT | MSFT | Microsoft | share
+market NVDA | NVDA | NVIDIA | share
+market GOOGL | GOOGL | Alphabet | share
+
+# Sales pipelines from HubSpot, exactly two: pipeline name | HubSpot pipeline id
+# Each is followed by exactly five columns: column name | the HubSpot stage ids that fold into it.
+# The last column is work already won and under way. The ids are in HubSpot under Settings, Objects, Deals, Pipelines.
+pipeline Sales | default
+stage New | appointmentscheduled
+stage Qualified | qualifiedtobuy
+stage Proposal | presentationscheduled, decisionmakerboughtin
+stage Contract | contractsent
+stage Won | closedwon
+pipeline Partners | partners
+stage New | partners-new
+stage Qualified | partners-qualified
+stage Proposal | partners-proposal
+stage Contract | partners-contract
+stage Won | partners-won
+
+# The name on the "jobs on time" tile (up to 20 characters)
+delivery_name Delivery
+
+# The first theme under Settings, Appearance: its name, corner radius and every colour as
+# token | light | dark. The other five themes are part of the code.
+theme_name Indigo
+theme_radius 20
+theme_colour bg | F4F5FA | 0B0D17
+theme_colour bg_2 | EBEDF2 | 141620
+theme_colour panel | FFFFFF | 131624
+theme_colour panel_hi | EFEFF1 | 232633
+theme_colour ink | 1B2130 | F2F4F8
+theme_colour muted | 5D6778 | A0A9B8
+theme_colour faint | 9BA1AB | 6A7180
+theme_colour line | DFE3EB | 262B3D
+theme_colour hair | E9EBF1 | 202536
+theme_colour brand | 4F46E5 | A5B4FC
+theme_colour brand_deep | 4F46E5 | A5B4FC
+theme_colour brand_soft | E6E5FB | 272C42
+theme_colour blue | 3B82F6 | 60A5FA
+theme_colour blue_fg | 336AC5 | A0C9FC
+theme_colour blue_soft | E4EEFE | 1E2A42
+theme_colour warm | C0266D | F472B6
+theme_colour warm_soft | F6DEE9 | 35243A
+theme_colour good | 118D57 | 5BE49B
+theme_colour good_soft | DCF5E8 | 0F2E22
+theme_colour warn | B76E00 | FFD666
+theme_colour warn_soft | FFF3D6 | 332A10
+theme_colour bad | B71D18 | FFAC82
+theme_colour bad_soft | FCE4E2 | 3A1D16
+theme_colour hero | ECEBFC | 1C1F30
+theme_colour hero_line | D1CFF8 | 393F5C
+theme_colour toast | FFFFFF | 232633
+theme_colour toast_hi | F4F5FA | 2E313D
+theme_colour on_accent | FFFFFF | 0B0D17
+
+# Names the preview pictures use for the two views (the display itself takes them from appearance.txt)
+preview_views Work | Sam

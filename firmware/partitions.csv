@@ -1,0 +1,8 @@
+# Name,   Type, SubType,  Offset,   Size
+nvs,      data, nvs,      ,         0x10000
+otadata,  data, ota,      ,         0x2000
+phy_init, data, phy,      ,         0x1000
+ota_0,    app,  ota_0,    0x40000,  5M
+ota_1,    app,  ota_1,    ,         5M
+c6fw,     data, 0x40,     ,         2M
+storage,  data, littlefs, ,         3M

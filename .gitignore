@@ -1,0 +1,38 @@
+# tinyDeskOS: what may go into the repository.
+#
+# This is an allow-list. Everything is ignored first; only what is named below can be committed.
+# A new private file is therefore left out without anyone having to remember it. Add a line here
+# only for something that is meant to be seen by others.
+
+/*
+
+!/.gitignore
+!/README.md
+!/deskos
+!/appearance.example.txt
+!/portfolio.example.txt
+!/config.example.txt
+!/firmware/
+!/tools/
+!/coprocessor/
+
+# ---- inside the allowed folders: built files, downloads and private data stay out
+
+# built or downloaded
+build/
+managed_components/
+__pycache__/
+*.pyc
+*.log
+sdkconfig
+sdkconfig.old
+
+# private: holdings, appearance, keys, real data
+# (the owner/ folder at the top is left out by the first rule: one display's own values, fonts and logo)
+/firmware/config/
+pf_config.h
+portfolio.txt
+appearance.txt
+*.pem
+*.key
+.cache/

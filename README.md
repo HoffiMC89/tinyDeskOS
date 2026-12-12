@@ -8,6 +8,10 @@ timer, the weather, the markets and a sales pipeline, at a glance.
 
 *The screen shows demo data only: the meetings, tasks, names and numbers are made up.*
 
+![A tour of the screens](docs/tour.gif)
+
+*A tour of the screens, drawn by the firmware's own code, with demo data.*
+
 Everything is drawn on the device with LVGL 9. There is no cloud service in between and no account
 to create: the display talks straight to the services you connect, with your own keys.
 
